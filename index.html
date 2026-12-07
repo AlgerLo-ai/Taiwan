@@ -161,6 +161,7 @@ td,th{border-bottom:1px solid rgba(255,255,255,.1);padding:6px 4px;text-align:le
     <span class="pl hl"><small>點數</small><span id="tPts">0</span></span>
     <span class="pl"><small>圈數</small><span id="tLaps">0</span></span>
     <span class="pl"><small>ODO</small><span id="tOdoAll">0</span></span>
+    <span class="pl"><small>雞雞</small><span id="tLv"></span></span>
   </div>
   <div class="br">
     <div class="rsel">
@@ -223,7 +224,8 @@ td,th{border-bottom:1px solid rgba(255,255,255,.1);padding:6px 4px;text-align:le
 <div class="layer view" id="vHelp"><div class="full"><div class="card">
   <h2>玩法</h2>
   <p>選一條路線、選起點，騎回原點就是一圈。<br>每段路會耗<b style="color:var(--amber)">油</b>、累積<b style="color:var(--amber)">疲勞</b>與<b style="color:var(--amber)">我可以忍</b>：油用完、疲勞或我可以忍累積到 100% 都算失敗。</p>
-  <p>停靠站會是加油站或便利商店：加油站能加油、上廁所、小睡；便利商店能上廁所、完整休息。橫貫公路（<span style="color:var(--cyan)">青色</span>）沿途沒有補給，出口會有停靠站。</p>
+  <p>出發後會沿路自動騎。油量用掉、疲勞、我可以忍到 <b style="color:var(--amber)">70／80／90%</b> 時會問你要不要停：加油站能加油、上廁所、小睡；便利商店能上廁所、完整休息。進橫貫公路（<span style="color:var(--cyan)">青色</span>）前也會問，山裡沒有補給。</p>
+  <p>小便斗旁邊有人時：對方 👀 偷看你就按「擋住」；你也能偷看左右（Q／E），看對方的雞雞等級比輸贏，但可能被抓包。自信累積會升級。</p>
   <p class="dim">選項卡片可左右滑動，點一下執行。鍵盤：← → 切換、Enter 執行、空白鍵出發，卡片上的字母可直接按。</p>
   <button class="gb" data-back>知道了</button>
 </div></div></div>
@@ -624,11 +626,10 @@ function mapShow(on){
   if(!on||!G)return;
   layoutMap();
   setTimeout(()=>{if($('mapL').classList.contains('on'))R.draw=false},650);
-  const done=G.legs.slice(0,G.mapIdx).flat(),cur=G.legs.slice(G.mapIdx,G.idx).flat();
-  const all=[...done,...cur],L0=plen(done),L1=plen(all);
-  G.mapIdx=G.idx;const id=++mapAnim,t0=performance.now(),dur=L1>L0?1500:0;
+  const k=Math.min(G.idx,G.legs.length-1),L1=G.cum[k]+G.legL[k]*(G.idx<G.legs.length?Math.min(1,G.lp):1),L0=G.mapLen||0;G.mapLen=L1;
+  const id=++mapAnim,t0=performance.now(),dur=L1>L0?1500:0;
   const step=now=>{if(id!==mapAnim)return;const p=dur?Math.min(1,(now-t0)/dur):1,e=1-Math.pow(1-p,3);
-    const P=all.length>1?cut(all,L0+(L1-L0)*e):[all[0]||PJ(LL[G.seq[0]])];
+    const P=cut(G.route,L0+(L1-L0)*e);
     $('mDone').setAttribute('points',ptsStr(P));const q=P[P.length-1];$('mIcon').setAttribute('transform',`translate(${q[0]} ${q[1]-10})`);
     if(p<1)requestAnimationFrame(step)};
   requestAnimationFrame(step);
@@ -639,7 +640,7 @@ resize();requestAnimationFrame(frame);
 let pickR=0,pickC='台北',G=null;
 function title(){
   G=null;mapShow(false);R.draw=true;if(R.mode)setMode(0);R.vt=11;R.hour=16.6;
-  $('tPts').textContent=store.get('hdk_pts',0);$('tLaps').textContent=store.get('hdk_laps',0);$('tOdoAll').textContent=Math.round(store.get('hdk_odo',0));
+  $('tPts').textContent=store.get('hdk_pts',0);$('tLaps').textContent=store.get('hdk_laps',0);$('tOdoAll').textContent=Math.round(store.get('hdk_odo',0));$('tLv').textContent=lvTxt(lvOf(store.get('hdk_xp',0)));
   rsel();show('vTitle');
 }
 function rsel(){const r=ROUTES[pickR];$('rName').innerHTML=`${esc(r.name)} <small style="color:var(--amber)">${r.km} km</small>`;
@@ -648,7 +649,7 @@ $('rPrev').onclick=()=>{pickR=(pickR+ROUTES.length-1)%ROUTES.length;rsel()};
 $('rNext').onclick=()=>{pickR=(pickR+1)%ROUTES.length;rsel()};
 $('rName').onclick=$('rNext').onclick;
 $('bStart').onclick=setup;$('bBoard').onclick=board;$('bHelp').onclick=()=>show('vHelp');
-$('bPause').onclick=()=>{if(G&&G.busy)return;if(confirm('放棄這次環島，回首頁？'))title()};
+$('bPause').onclick=()=>{if(!G)return;const r=G.busy?G.run:-1;if(r>=0)halt();if(confirm('放棄這次環島，回首頁？'))title();else if(r>=0)drive()};
 
 function setup(){
   const r=ROUTES[pickR];
@@ -686,14 +687,15 @@ function start(ri,city){
   const r=ROUTES[ri],i=r.seq.indexOf(city);
   const seq=[...r.seq.slice(i),...r.seq.slice(0,i),city];
   const bike=BIKES.scooter;
-  G={ri,city,seq,idx:0,mapIdx:0,bike,fuel:bike.tank,pee:0,fat:0,min:0,km:0,odo0:store.get('hdk_odo',0),rescue:false,stats:{gas:0,pee:0,rest:0},busy:false};
+  G={ri,city,seq,idx:0,lp:0,run:0,warn:{fuel:0,fat:0,pee:0},mapLen:0,done:{},bike,fuel:bike.tank,pee:0,fat:0,min:0,km:0,odo0:store.get('hdk_odo',0),rescue:false,stats:{gas:0,pee:0,rest:0,peek:0,block:0},busy:false};
   G.legs=seq.slice(0,-1).map((n,k)=>legPts(n,seq[k+1]));
-  $('mPlan').setAttribute('points',ptsStr(G.legs.flat()));
+  G.route=G.legs.flat();G.legL=G.legs.map(plen);G.cum=G.legL.map((_,k)=>G.legL.slice(0,k).reduce((a,b)=>a+b,0));
+  $('mPlan').setAttribute('points',ptsStr(G.route));
   R.vt=0;R.v=0;R.hour=START_H;
   show('vGame');buildRuler();hud();
   $('cap').textContent=`起點 ${city}`;$('hint').textContent='';$('cbar').hidden=true;
   mapShow(true);
-  options(`油箱已加滿 · 路線「${esc(r.name)}」共 ${r.km} km`,[{t:'出發',key:'SPACE',pri:1,fn:ride}]);
+  options(`油箱已加滿 · 路線「${esc(r.name)}」共 ${r.km} km<br><span class="dim">沿途自動騎，數值到 70／80／90% 會問你要不要停</span>`,[{t:'出發',key:'SPACE',pri:1,fn:()=>leg(seq[1]).mtn?mtnAsk():drive()}]);
 }
 function buildRuler(){
   const total=ROUTES[G.ri].km;let acc=0;
@@ -723,58 +725,76 @@ function hud(v=G,spd=0){
   const me=$('rMe');if(me)me.style.left=(v.km/ROUTES[G.ri].km*96+2)+'%';
 }
 
-async function ride(){
-  if(G.busy)return;G.busy=true;
-  const L=leg(G.seq[G.idx+1]),hrs=L.h*G.bike.mult;
-  const from={fuel:G.fuel,pee:G.pee,fat:G.fat,min:G.min,km:G.km};
-  const to={fuel:G.fuel-L.km/G.bike.kmpl,pee:G.pee+hrs/PEE_H*100,fat:G.fat+hrs/FAT_H*100,min:G.min+hrs*60,km:G.km+L.km};
-  if(R.mode!==+L.mtn)setMode(+L.mtn);
-  mapShow(false);$('opts').innerHTML='';
-  $('cap').innerHTML=L.mtn?`<span style="color:var(--cyan)">山路</span> ${esc(L.name)} · ${L.km} km`:`前往 ${esc(nm(L.name))} · ${L.km} km`;
-  $('hint').textContent=L.mtn?'山區無補給，出口才有停靠站':'';$('cbar').hidden=false;
-  const avg=L.km/hrs,dur=L.mtn?MTN:RIDE;
-  const t0=performance.now();
-  await new Promise(res=>{const f=now=>{const p=Math.min(1,(now-t0)/dur);const v={};for(const k in from)v[k]=from[k]+(to[k]-from[k])*p;
-    const ramp=Math.min(1,p*7,(1-p)*7);const spd=(avg+Math.sin(now/900)*5)*ramp;R.vt=spd/3.6;
-    hud(v,R.v*3.6);$('pb').style.width=p*100+'%';p<1?requestAnimationFrame(f):res()};requestAnimationFrame(f)});
-  R.vt=0;Object.assign(G,to);G.idx++;hud();$('hint').textContent='';$('cbar').hidden=true;
-  const fail=check();
-  if(fail){
-    if(L.mtn&&!G.rescue&&fail!=='fat'&&G.fat<100){G.busy=false;return rescueOffer(fail)}
-    G.busy=false;return end(false,fail);
-  }
-  G.busy=false;
-  if(G.idx===G.seq.length-1)return end(true);
-  arrive();
+/* 連續騎乘：不再每個城市停；油量消耗、疲勞、我可以忍到 70/80/90% 時自動詢問要不要停 */
+const HOUR=3200; // 每遊戲小時的實際毫秒
+const GK=['fuel','fat','pee'];
+const gval=g=>g==='fuel'?(1-Math.max(0,G.fuel)/G.bike.tank)*100:Math.max(0,G[g]);
+const thOf=v=>v>=90?90:v>=80?80:v>=70?70:0;
+function rewarn(){for(const g of GK)G.warn[g]=thOf(gval(g))}
+const near=()=>G.lp<.5?G.seq[G.idx]:G.seq[G.idx+1];
+const inMtn=()=>G.idx<G.seq.length-1&&leg(G.seq[G.idx+1]).mtn&&G.lp>0;
+const place=()=>inMtn()?`${G.seq[G.idx+1]} 山區`:G.lp>0?`${nm(near())} 附近`:nm(G.seq[G.idx]);
+const statLine=()=>`<span class="dim">油 ${Math.max(0,G.fuel).toFixed(1)}L · 疲勞 ${Math.round(G.fat)}% · 我可以忍 ${Math.round(G.pee)}%</span>`;
+function drive(){
+  if(!G||G.busy)return;G.busy=true;const run=++G.run;rewarn();G.done={};
+  mapShow(false);$('opts').innerHTML='';$('cbar').hidden=false;
+  let last=performance.now(),ramp=0;
+  const f=now=>{
+    if(!G||G.run!==run)return;
+    const dt=Math.min(.1,(now-last)/1000);last=now;ramp=Math.min(1,ramp+dt*.7);
+    const n=G.seq[G.idx+1],L=leg(n);
+    if(R.mode!==+L.mtn)setMode(+L.mtn);
+    const dh=dt*1000/HOUR*ramp,dk=L.km*dh/L.h;
+    G.lp+=dh/L.h;G.km+=dk;G.fuel-=dk/G.bike.kmpl;G.pee+=dh/PEE_H*100;G.fat+=dh/FAT_H*100;G.min+=dh*60;
+    R.vt=(L.km/L.h+Math.sin(now/900)*5)*ramp/3.6;
+    hud(G,R.v*3.6);$('pb').style.width=Math.min(100,G.lp*100)+'%';
+    const rem=Math.max(0,Math.ceil(L.km*(1-G.lp)));
+    $('cap').innerHTML=L.mtn?`<span style="color:var(--cyan)">山路</span> ${esc(n)} · 剩 ${rem} km`:`前往 ${esc(nm(n))} · 剩 ${rem} km`;
+    $('hint').textContent=L.mtn?'山區無補給，出口才有店':(G.flash&&now<G.flash.t?G.flash.s:'');
+    const fail=check();
+    if(fail){halt();if(L.mtn&&!G.rescue&&fail!=='fat')return rescueOffer(fail);return end(false,fail)}
+    if(G.lp>=1){
+      G.lp=0;G.idx++;
+      if(G.idx===G.seq.length-1){halt();return end(true)}
+      G.flash={s:`經過 ${nm(n)}`,t:now+2500};
+      if(leg(G.seq[G.idx+1]).mtn){halt();return mtnAsk()}
+    }
+    for(const g of GK){const th=thOf(gval(g));if(th>G.warn[g]){G.warn[g]=th;halt();return warnAsk(g)}}
+    requestAnimationFrame(f);
+  };
+  requestAnimationFrame(f);
 }
+function halt(){if(!G)return;G.busy=false;G.run++;R.vt=0;$('cbar').hidden=true;$('hint').textContent=''}
 function check(){if(G.fuel<=0)return'fuel';if(G.pee>=100)return'pee';if(G.fat>=100)return'fat';return null}
 const FAIL={fuel:'油用完了，牽車走到天亮…',pee:'忍不住了…褲子濕了。',fat:'太累了，在路邊睡著。',queue:'排隊排到尿出來…'};
+const GLBL={fuel:v=>`油量只剩 ${Math.round(100-v)}%`,fat:v=>`疲勞已經 ${Math.round(v)}%`,pee:v=>`我可以忍已經 ${Math.round(v)}%`};
+const stopCards=()=>[{t:'加油站',key:'G',s:'加油・廁所・小睡',fn:()=>stop('gas')},{t:'便利商店',key:'S',s:'廁所・完整休息',fn:()=>stop('store')}];
+function warnAsk(g){
+  mapShow(true);const v=gval(g),L=leg(G.seq[G.idx+1]);
+  $('cap').textContent=place();
+  if(L.mtn)return options(`⚠ ${GLBL[g](v)}！山裡沒有補給，撐到出口還有 ${Math.ceil(L.km*(1-G.lp))} km<br>${statLine()}`,[{t:'繼續騎',key:'SPACE',pri:1,fn:drive}],1);
+  options(`⚠ ${GLBL[g](v)}，要停下來嗎？<br>${statLine()}`,[...stopCards(),{t:'繼續騎',key:'SPACE',pri:1,s:'再撐一下',fn:drive}],v>=90);
+}
+function mtnAsk(){
+  mapShow(true);const n=G.seq[G.idx+1],L=leg(n);
+  $('cap').textContent=`${nm(G.seq[G.idx])} · 前方 ${n}`;
+  options(`前面是 ${esc(n)} ${L.km} km，山裡沒有補給！要先停靠嗎？<br>${statLine()}`,[...stopCards(),{t:'直接進山',key:'SPACE',pri:1,fn:drive}]);
+}
 function rescueOffer(fail){
-  mapShow(true);$('cap').textContent=`${G.seq[G.idx]} 山區`;
-  options(`在 ${esc(G.seq[G.idx])} 山裡出狀況：${FAIL[fail]}`,[
-    {t:'山區救援',key:'R',cls:'cy',s:'測試版免費｜油加滿、我可以忍清空｜本局不上榜',fn:()=>{G.rescue=true;G.fuel=G.bike.tank;G.pee=0;hud();
-      if(G.idx===G.seq.length-1)return end(true);arrive()}},
+  mapShow(true);$('cap').textContent=place();
+  options(`在 ${esc(G.seq[G.idx+1])} 山裡出狀況：${FAIL[fail]}`,[
+    {t:'山區救援',key:'R',cls:'cy',s:'測試版免費｜油加滿、我可以忍清空｜本局不上榜',fn:()=>{G.rescue=true;G.fuel=G.bike.tank;G.pee=0;hud();drive()}},
     {t:'放棄',key:'X',cls:'red',s:'結束這次環島',fn:()=>end(false,fail)}],1);
 }
-function arrive(){
-  const here=G.seq[G.idx],nx=G.seq[G.idx+1];G.done={};
-  if(leg(nx).mtn){
-    mapShow(true);$('cap').textContent=`${nm(here)} · 下一段 ${nx}`;
-    options(`前面就是 ${esc(nx)}，山裡沒有補給！這站自己選：`,[
-      {t:'加油站',key:'G',s:'加油・廁所・小睡',fn:()=>stop('gas')},
-      {t:'便利商店',key:'S',s:'廁所・完整休息',fn:()=>stop('store')}]);
-  }else stop(Math.random()<.5?'gas':'store',true);
-}
-function stop(type,canSwap){
-  G.type=type;mapShow(true);
-  const here=G.seq[G.idx],nx=leg(G.seq[G.idx+1]),need=nx.km/G.bike.kmpl;
-  $('cap').textContent=`${nm(here)} · ${type==='gas'?'加油站':'便利商店'}`;
-  const items=[{t:'出發',key:'SPACE',pri:1,fn:ride}];
+function stop(type){
+  if(G.type!==type)G.done={};G.type=type;mapShow(true);
+  const nxN=G.seq[G.idx+1],nx=leg(nxN),rem=nx.km*(1-G.lp),need=rem/G.bike.kmpl;
+  $('cap').textContent=`${place()} · ${type==='gas'?'加油站':'便利商店'}`;
+  const items=[{t:'出發',key:'SPACE',pri:1,fn:drive}];
   const act1=(k,key,t,s)=>items.push({t,key,s,off:G.done[k],fn:()=>act(k)});
   if(type==='gas'){act1('fuel','F','加油','加滿｜+15 分鐘');act1('pee','P','上廁所','我可以忍清空｜+15 分鐘');act1('nap','N','小休息','疲勞 −50%｜+1 小時')}
   else{act1('pee','P','上廁所','我可以忍清空｜+15 分鐘');act1('rest','R','完整休息','疲勞清空｜+1 小時')}
-  if(canSwap)items.push({t:`換成${type==='gas'?'便利商店':'加油站'}`,key:'C',s:'測試版免費｜正式版看廣告',fn:()=>{G.done={};stop(type==='gas'?'store':'gas',false)}});
-  options(`下一段 ${esc(nm(nx.name))} ${nx.km} km · 約需 ${need.toFixed(1)}L 油${nx.mtn?' · <span style="color:var(--cyan)">山路無補給</span>':''}`,items);
+  options(`往 ${esc(nm(nxN))} 還有 ${Math.ceil(rem)} km · 約需 ${need.toFixed(1)}L 油${nx.mtn?' · <span style="color:var(--cyan)">山路無補給</span>':''}<br>${statLine()}`,items);
 }
 async function act(a){
   if(G.busy)return;G.busy=true;G.done[a]=1;
@@ -885,7 +905,65 @@ function wcDraw(occ,me){
     else if(i===me)s+=person(ME,x,206,.82)+`<path d="M${x-6} 58 l6 8 l6 -8" stroke="#ffc21a" stroke-width="3" fill="none"/>`;
     else if(me==null)s+=`<rect x="${x-18}" y="104" width="36" height="96" fill="transparent"/><rect x="${x-14}" y="180" width="28" height="16" rx="8" fill="none" stroke="#ffc21a"/><text x="${x}" y="192" text-anchor="middle" font-size="10" font-weight="800" fill="#ffc21a">空</text>`;
     s+=`</g>`;}
-  $('wcSvg').innerHTML=s;
+  $('wcSvg').innerHTML=s+`<g id="wcFx"></g>`;
+}
+/* 頭上的對話泡泡：u=小便斗編號 */
+function fx(map){
+  $('wcFx').innerHTML=Object.entries(map).map(([u,[t,c]])=>{const x=u*45;
+    return`<g transform="translate(${x} 70)"><rect x="-22" y="-16" width="44" height="26" rx="9" fill="${c}" stroke="#000" stroke-width="1.5"/><path d="M-4 10 L0 17 L4 10Z" fill="${c}"/><text y="3" text-anchor="middle" font-size="13" font-weight="900" fill="#111">${t}</text></g>`}).join('');
+}
+
+/* ===== 第二階段：偷看／被偷看、雞雞等級 ===== */
+const LV=['小蝦米','花生米','小黃瓜','鳥仔腳','熱狗','大亨堡','香腸王','法國麵包','擎天柱','傳說之槍'];
+const lvOf=xp=>Math.min(10,1+Math.floor(Math.max(0,xp)/4));
+const lvTxt=l=>`Lv${l} ${LV[l-1]}`;
+function addXp(n){store.set('hdk_xp',Math.max(0,store.get('hdk_xp',0)+n))}
+function urinal(people,me){
+  const nbs=[me-1,me+1].filter(x=>people.includes(x)),DUR=7000,WIN=1100;
+  const lv0=lvOf(store.get('hdk_xp',0)),nlv={},ev={},peeked={};let xp=0;
+  nbs.forEach(u=>{nlv[u]=1+rnd(10);if(Math.random()<.7)ev[u]={at:1000+Math.random()*(DUR-2800),st:'idle'}});
+  const side=u=>u<me?'左邊':'右邊';
+  const btn=(u,k)=>nbs.includes(u)?`<button class="gb" style="flex:1;margin:0" data-p="${u}" data-key="${k}"><span class="key">${k}</span>偷看${side(u)}</button>`:'';
+  wp(`<div class="note" id="uMsg">${nbs.length?['旁邊有人…眼睛看前面。','左右夾擊，空氣凝結。'][nbs.length-1]+'小心有人偷看你！':'左右都沒人，完美。'}</div>
+    <div class="bar"><i id="uB"></i></div>
+    <div style="display:flex;gap:8px">${btn(me-1,'Q')}<button class="gb" style="flex:1.2;margin:0;border-color:var(--cyan)" id="uBlk" data-key="SPACE"><span class="key">␣</span>擋住</button>${btn(me+1,'E')}</div>
+    <p class="dim" style="margin:8px 0 0">你的等級：<b style="color:var(--amber)">${lvTxt(lv0)}</b> · 有人 👀 時按「擋住」；偷看別人可能被抓包</p>`);
+  const msg=(h,bad)=>{const m=$('uMsg');m.innerHTML=h;m.classList.toggle('bad',!!bad)};
+  const bub={};const redraw=()=>fx(bub);
+  const clr=(u,ms=1200)=>setTimeout(()=>{delete bub[u];redraw()},ms);
+  return new Promise(res=>{
+    const t0=performance.now();let cool=0,fin=false;
+    $('uBlk').onclick=()=>{
+      const t=performance.now()-t0;if(t<cool)return;cool=t+500;
+      const u=nbs.find(u=>ev[u]&&ev[u].st==='peek');
+      if(u){ev[u].st='done';xp+=1;G.stats.block++;bub[u]=['🛡','#7fe3ff'];bub[me]=['擋！','#7fe3ff'];redraw();clr(u);clr(me);msg(`🛡 擋住 ${u} 號的視線！自信 +1`)}
+      else{bub[me]=['…','#ccc'];redraw();clr(me,500);msg('（對著空氣擋了一下）')}
+    };
+    $('wcPanel').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{
+      const u=+b.dataset.p;if(peeked[u])return;peeked[u]=1;b.disabled=true;G.stats.peek++;
+      const e=ev[u];
+      if(e&&e.st==='peek'){e.st='done';xp-=1;G.min+=5;bub[u]=['😳','#ff9f9f'];bub[me]=['😳','#ff9f9f'];redraw();clr(u);clr(me);
+        return msg(`四目相交…和 ${u} 號同時偷看，超尷尬（自信 −1，+5 分鐘）`,1)}
+      if(Math.random()<.3){if(e)e.st='done';xp-=1;G.min+=5;bub[u]=['💢','#ff9f9f'];bub[me]=['😅','#ffd23f'];redraw();clr(u,1600);clr(me,1600);
+        return msg(`被 ${u} 號抓包！對方瞪你一眼（自信 −1，+5 分鐘）`,1)}
+      const d=lv0-nlv[u];xp+=d>0?2:d===0?1:-1;bub[me]=['👀','#ffd23f'];bub[u]=[`Lv${nlv[u]}`,'#fff'];redraw();clr(u,1800);clr(me,1800);
+      msg(`偷看成功：${u} 號是 <b>${lvTxt(nlv[u])}</b>。${d>0?'你贏了！自信 +2':d===0?'平手，自信 +1':'輸了…自信 −1'}`,d<0);
+    });
+    const f=now=>{
+      if(fin)return;const t=now-t0;$('uB').style.width=Math.min(100,t/DUR*100)+'%';
+      for(const u of nbs){const e=ev[u];if(!e)continue;
+        if(e.st==='idle'&&t>=e.at){e.st='peek';e.t=t;bub[u]=['👀','#ffd23f'];redraw();msg(`⚠ ${u} 號在偷看你！快按「擋住」`,1)}
+        else if(e.st==='peek'&&t-e.t>WIN){e.st='done';const d=lv0-nlv[u];xp+=d>=0?2:-1;
+          bub[u]=[d>=0?'😮':'🤭','#fff'];redraw();clr(u,1500);
+          msg(d>=0?`${u} 號偷看後默默低下頭…被你比下去了（自信 +2）`:`${u} 號噗哧一笑…（自信 −1）`,d<0)}}
+      if(t<DUR+400)return requestAnimationFrame(f);
+      fin=true;fx({});addXp(xp);const lv1=lvOf(store.get('hdk_xp',0));
+      msg(`尿完了。這次自信 ${xp>=0?'+':''}${xp}${lv1>lv0?` · <b style="color:var(--amber)">升級！${lvTxt(lv1)}</b>`:lv1<lv0?` · 降級：${lvTxt(lv1)}`:''}`,lv1<lv0);
+      $('wcPanel').querySelectorAll('button').forEach(b=>b.disabled=true);
+      setTimeout(()=>res(true),1600);
+    };
+    requestAnimationFrame(f);
+  });
 }
 const wp=h=>{$('wcPanel').innerHTML=`<h3>廁所</h3>`+h};
 async function toilet(){
@@ -904,16 +982,13 @@ async function toilet(){
   wcDraw(people,null);
   const free=[1,2,3,4,5,6,7].filter(u=>!people.includes(u));
   wp(`<div class="note">${people.length?`裡面有 ${people.length} 個人。`:'一個人都沒有！'}選一個空的小便斗（點畫面或按數字鍵）：</div>
-  <div class="chips">${free.map(u=>`<button class="chip" data-u="${u}" data-key="${u}">${u}</button>`).join('')}</div><p class="dim" style="margin:0">偷看／被偷看、雞雞等級：第二階段加入</p>`);
+  <div class="chips">${free.map(u=>`<button class="chip" data-u="${u}" data-key="${u}">${u}</button>`).join('')}</div><p class="dim" style="margin:0">你的等級：${lvTxt(lvOf(store.get('hdk_xp',0)))} · 選旁邊有人的位置可以偷看，但也會被偷看</p>`);
   const me=await new Promise(res=>{
     $('wcSvg').querySelectorAll('.slot').forEach(g=>{const u=+g.dataset.u;if(!people.includes(u))g.onclick=()=>res(u)});
     $('wcPanel').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>res(+b.dataset.u));
   });
   wcDraw(people,me);
-  const nb=[me-1,me+1].filter(x=>people.includes(x)).length;
-  wp(`<div class="note">${['左右都沒人，完美。','旁邊有人…眼睛看前面。','左右夾擊，空氣凝結。'][nb]}</div><div class="bar"><i id="pp"></i></div>`);
-  requestAnimationFrame(()=>{const b=$('pp');b.style.transition='width 1.6s linear';b.style.width='100%'});
-  await sleep(1800);return true;
+  return urinal(people,me);
 }
 
 /* ===== 結算 ===== */
@@ -926,9 +1001,10 @@ function end(win,why){
     h=`<span class="tag">完成環島</span><div class="big" style="color:var(--amber);text-shadow:0 0 24px rgba(255,194,26,.5)">環島王！</div>
     <p class="dim">${esc(r.name)} · 從 ${esc(G.city)} 出發${G.rescue?' · <b style="color:var(--cyan)">用過山區救援，本局不上榜</b>':''}</p>
     <div class="kv"><div>總時間<b>${fmt(G.min)}</b></div><div>里程<b>${Math.round(G.km)} km</b></div><div>點數<b>+1</b></div></div>
-    <div class="kv"><div>加油<b>${G.stats.gas}</b></div><div>上廁所<b>${G.stats.pee}</b></div><div>休息<b>${G.stats.rest}</b></div></div>`;
+    <div class="kv"><div>加油<b>${G.stats.gas}</b></div><div>上廁所<b>${G.stats.pee}</b></div><div>休息<b>${G.stats.rest}</b></div></div>
+    <div class="kv"><div>偷看<b>${G.stats.peek}</b></div><div>擋住<b>${G.stats.block}</b></div><div>雞雞等級<b style="font-size:15px">${lvTxt(lvOf(store.get('hdk_xp',0)))}</b></div></div>`;
   }else h=`<span class="tag bad">環島失敗</span><div class="big" style="font-size:30px">${FAIL[why]}</div>
-    <div class="kv"><div>倒在<b>${esc(nm(G.seq[G.idx]))}</b></div><div>已騎<b>${Math.round(G.km)} km</b></div><div>時間<b>${fmt(G.min)}</b></div></div>`;
+    <div class="kv"><div>倒在<b>${esc(place())}</b></div><div>已騎<b>${Math.round(G.km)} km</b></div><div>時間<b>${fmt(G.min)}</b></div></div>`;
   $('endBox').innerHTML=h+boardTable(G.ri)+`<button class="yb" id="again" data-key="SPACE" style="margin-top:14px;font-size:20px">再騎一次</button><button class="gb" id="home" data-key="H" style="margin-top:10px">回首頁</button>`;
   $('again').onclick=()=>start(G.ri,G.city);$('home').onclick=title;
 }
