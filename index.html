@@ -141,7 +141,15 @@ td,th{border-bottom:1px solid rgba(255,255,255,.1);padding:6px 4px;text-align:le
 .wc svg{position:absolute;left:0;top:0;width:100%;height:calc(100% - 190px)}
 .slot{cursor:pointer}
 .sheet{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:14px;border-radius:18px;background:rgba(10,12,14,.7);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-.sheet h3{margin:2px 2px 10px;font-size:13px;letter-spacing:.14em;color:var(--amber)}
+.sheet h3{margin:2px 2px 10px;font-size:15px;letter-spacing:.14em;color:var(--amber)}
+.sheet .note{font-size:18px;line-height:1.5;padding:10px 14px}
+.sheet .gb{font-size:18px;min-height:58px}
+.sheet .chip{font-size:20px;height:52px;min-width:60px}
+.sheet .dim{font-size:15px}
+.aura{animation:aura .14s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes aura{to{transform:scale(1.07,1.13);opacity:.7}}
+.spark{animation:spark .2s steps(2) infinite}@keyframes spark{50%{opacity:0}}
+@media(max-width:640px){.wc svg{height:calc(100% - 300px)}}
 </style>
 </head>
 <body>
@@ -223,7 +231,7 @@ td,th{border-bottom:1px solid rgba(255,255,255,.1);padding:6px 4px;text-align:le
 <div class="layer view" id="vHelp"><div class="full"><div class="card">
   <h2>玩法</h2>
   <p>選一條路線、選起點，騎回原點就是一圈。<br>騎車會耗<b style="color:var(--amber)">油</b>、累積<b style="color:var(--amber)">我要尿尿</b>：油用完或我要尿尿到 100% 都算失敗。</p>
-  <p>出發後會沿路自動騎。油量用掉、我要尿尿到 <b style="color:var(--amber)">70／80／90%</b> 時會問你要不要停加油站（加油、上廁所）。進橫貫公路（<span style="color:var(--cyan)">青色</span>）前也會問，山裡沒有補給。</p>
+  <p>出發後會沿路自動騎。油量用掉、我要尿尿到 <b style="color:var(--amber)">80／90／95%</b> 時會問你要不要停加油站（加油、上廁所）。進橫貫公路（<span style="color:var(--cyan)">青色</span>）前也會問，山裡沒有補給。</p>
   <p>小便斗旁邊有人時：對方 👀 偷看你就按「擋住」；你也能偷看左右（Q／E），看對方的雞雞等級比輸贏，但可能被抓包。自信累積會升級。</p>
   <p class="dim">選項卡片可左右滑動，點一下執行。鍵盤：← → 切換、Enter 執行、空白鍵出發，卡片上的字母可直接按。</p>
   <button class="gb" data-back>知道了</button>
@@ -313,7 +321,12 @@ function rp(d,l,h=0){const c=ctr(d),co=Math.cos(c[3]),si=Math.sin(c[3]);return[c
 const CAM={x:0,y:0,z:0,cy:1,sy:0,cp:1,sp:0};let F=1,CW=0,CH=0,CY0=0,FOG=[0,0,0],SK={};
 function pj(p){const vx=p[0]-CAM.x,vy=p[1]-CAM.y,vz=p[2]-CAM.z;const x=vx*CAM.cy-vz*CAM.sy,z1=vx*CAM.sy+vz*CAM.cy;
   const z=z1*CAM.cp-vy*CAM.sp,y=vy*CAM.cp+z1*CAM.sp;if(z<.3)return null;return[CW/2+F*x/z,CY0-F*y/z,z]}
-function poly(P,fill,seam){const Q=[];for(const p of P){const q=pj(p);if(!q)return;Q.push(q)}
+// 相機空間＋近平面裁切：鏡頭貼近地面時，近處路面不會破洞
+function cs(p){const vx=p[0]-CAM.x,vy=p[1]-CAM.y,vz=p[2]-CAM.z;const x=vx*CAM.cy-vz*CAM.sy,z1=vx*CAM.sy+vz*CAM.cy;return[x,vy*CAM.cp+z1*CAM.sp,z1*CAM.cp-vy*CAM.sp]}
+function poly(P,fill,seam){let C=P.map(cs);
+  if(C.some(q=>q[2]<.3)){const o=[];for(let i=0;i<C.length;i++){const a=C[i],b=C[(i+1)%C.length],ia=a[2]>=.3,ib=b[2]>=.3;if(ia)o.push(a);
+    if(ia!==ib){const t=(.3-a[2])/(b[2]-a[2]);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,.3])}}if(o.length<3)return;C=o}
+  const Q=C.map(c=>[CW/2+F*c[0]/c[2],CY0-F*c[1]/c[2]]);
   cx.fillStyle=fill;cx.beginPath();cx.moveTo(Q[0][0],Q[0][1]);for(let i=1;i<Q.length;i++)cx.lineTo(Q[i][0],Q[i][1]);cx.closePath();cx.fill();
   if(seam){cx.strokeStyle=fill;cx.lineWidth=1;cx.stroke()}}
 const clamp=v=>v<0?0:v>255?255:v|0;
@@ -328,7 +341,7 @@ const avg=P=>{const s=[0,0,0];P.forEach(p=>{s[0]+=p[0];s[1]+=p[1];s[2]+=p[2]});r
 const LD=nrm([.45,.8,-.4]);
 const hsh=j=>{const x=Math.sin(j*127.1+311.7)*43758.5453;return x-Math.floor(x)};
 function frame3(d,l,rot){const c=ctr(d),b=rp(d,l),th=c[3]+rot;return{b,co:Math.cos(th),si:Math.sin(th)}}
-const lw=(f,lx,ly,lz)=>[f.b[0]+lx*f.co+lz*f.si,f.b[1]+ly,f.b[2]-lx*f.si+lz*f.co];
+const lw=(f,lx,ly,lz)=>{if(f.rl){const c=Math.cos(f.rl),s=Math.sin(f.rl),x=lx*c+ly*s;ly=-lx*s+ly*c;lx=x}return[f.b[0]+lx*f.co+lz*f.si,f.b[1]+ly,f.b[2]-lx*f.si+lz*f.co]};
 
 /* 寫實材質著色：環境光＋漫射＋高光＋菲涅耳天空反射 */
 function shade(col,n,c,mat){
@@ -404,7 +417,7 @@ const MOTO=[[-.95,.42,.62,.74,.17,.13,0],[-.62,.34,.66,.82,.22,.19,0],[-.12,.3,.
 const TIRE=z=>[[z-.27,.12,.28,.44,.055,.055,0],[z,.0,.28,.56,.06,.06,0],[z+.27,.12,.28,.44,.055,.055,0]];
 function moto(v,t,ego){
   const f=frame3(v.d,v.l,v.op?Math.PI:0);
-  softShadow(f,.45,1.1,t);
+  softShadow(f,.45,1.1,t);if(ego)f.rl=R.lean||0;
   loft(f,TIRE(-.66),[20,20,22],t,'m');loft(f,TIRE(.66),[20,20,22],t,'m');
   loft(f,MOTO,v.col,t,'p');
   const jk=fz(shade(v.jk||[50,56,66],[0,.6,-.4],lw(f,0,1,0),'m'),t),pn=fz(shade(v.pn||[40,52,80],[0,.5,-.5],lw(f,0,.6,0),'m'),t);
@@ -457,7 +470,9 @@ function setMode(m){R.mode=m;R.cars=[];R.ex=ROAD[m].ego;for(let i=0;i<40;i++)spa
 let last=performance.now();
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  R.v=lerp(R.v,R.vt,Math.min(1,dt*1.5));R.s+=R.v*dt;R.head+=kAt(R.s)*R.v*dt;R.t+=dt;
+  R.v=lerp(R.v,R.vt,Math.min(1,dt*1.5));R.s+=R.v*dt;R.head+=kAt(R.s)*R.v*dt;R.t+=dt;R.dt=dt;
+  // 過彎壓車角度（真實物理 tanθ = v²κ/g，限制 ±26°）
+  const lt=Math.max(-.45,Math.min(.45,Math.atan(R.v*R.v*kAt(R.s+4)/9.8)));R.lean=lerp(R.lean||0,lt,Math.min(1,dt*3));
   traffic(dt);
   if(R.draw)render();
   requestAnimationFrame(frame);
@@ -465,31 +480,38 @@ function frame(now){
 const SHOP=[[210,40,40],[245,196,20],[30,110,210],[30,160,90],[240,240,236],[230,110,30],[140,60,170]];
 function render(){
   const rd=ROAD[R.mode],E=rd.E;SK=skyAt(R.hour);FOG=SK.hz;const L=SK.L;
-  CW=cv.width;CH=cv.height;F=Math.min(CH*1.05,CW*1.25);CY0=CH*.42;
+  CW=cv.width;CH=cv.height;CY0=CH*.45;
   R.ex=lerp(R.ex,rd.ego+Math.sin(R.t*.6)*.18,.05);
   build();
-  const cp=rp(-10.5,R.ex*.85);cp[1]+=4.4;const tg=rp(20,R.ex*.95);
+  /* 運鏡：像真實騎乘拍攝——穩定器跟拍、低角度、側拍跟車、安全帽第一人稱、開場空拍 */
+  const sh=camShot();
+  F=Math.min(CH*1.05,CW*1.25)*sh.fov*(1-Math.min(.1,R.v/220));
+  const k=R.cut?1:sh.s==='pov'?1:Math.min(1,(R.dt||.016)*4.5);R.cut=0;
+  R.cp=R.cp&&k<1?R.cp.map((v,i)=>lerp(v,sh.cp[i],k)):sh.cp;R.tg=R.tg&&k<1?R.tg.map((v,i)=>lerp(v,sh.tg[i],k*1.4>1?1:k*1.4)):sh.tg;
+  const cp=R.cp,tg=R.tg;
   const yaw=Math.atan2(tg[0]-cp[0],tg[2]-cp[2]),hd=Math.hypot(tg[0]-cp[0],tg[2]-cp[2]),pit=Math.atan2(cp[1]-tg[1],hd);
   Object.assign(CAM,{x:cp[0],y:cp[1],z:cp[2],cy:Math.cos(yaw),sy:Math.sin(yaw),cp:Math.cos(pit),sp:Math.sin(pit)});
-  const hy=CY0-F*Math.tan(pit);
+  const hy=CY0-F*Math.tan(pit),HD=R.head+yaw;
+  const rot=-sh.roll,zm=1.02+Math.abs(rot)*1.25;
+  cx.save();cx.translate(CW/2,CH/2);cx.rotate(rot);cx.scale(zm,zm);cx.translate(-CW/2,-CH/2);
   /* 天空 */
-  let g=cx.createLinearGradient(0,0,0,hy);g.addColorStop(0,rgb(SK.top));g.addColorStop(.7,rgb(SK.top.map((v,i)=>lerp(v,SK.hz[i],.55))));g.addColorStop(1,rgb(SK.hz));cx.fillStyle=g;cx.fillRect(0,0,CW,hy+2);
+  let g=cx.createLinearGradient(0,0,0,hy);g.addColorStop(0,rgb(SK.top));g.addColorStop(.7,rgb(SK.top.map((v,i)=>lerp(v,SK.hz[i],.55))));g.addColorStop(1,rgb(SK.hz));cx.fillStyle=g;cx.fillRect(-CW*.3,Math.min(0,hy)-CH*.3,CW*1.6,Math.max(0,hy)+CH*.3+2);
   const hh=((R.hour%24)+24)%24,day=hh>=5.8&&hh<=18.8,sp=day?(hh-5.8)/13:((hh+24-18.8)%24)/11;
-  const az=((-.9+sp*1.8)-R.head*.0+Math.PI)%(Math.PI*2)-Math.PI,sx=CW/2+az*F*.55,sy=hy-Math.sin(sp*Math.PI)*hy*.8+hy*.08;
+  const az=((-.9+sp*1.8)-yaw+Math.PI)%(Math.PI*2)-Math.PI,sx=CW/2+az*F*.55,sy=hy-Math.sin(sp*Math.PI)*hy*.8+hy*.08;
   g=cx.createRadialGradient(sx,sy,0,sx,sy,CW*.35);g.addColorStop(0,day?'rgba(255,236,200,.55)':'rgba(200,210,255,.18)');g.addColorStop(1,'rgba(255,236,200,0)');cx.fillStyle=g;cx.fillRect(0,0,CW,hy);
   cx.fillStyle=day?'#fff7e6':'#e6ebff';cx.beginPath();cx.arc(sx,sy,CW*(day?.018:.012),0,7);cx.fill();
   if(!day){cx.fillStyle='rgba(255,255,255,.75)';for(let i=0;i<80;i++){cx.fillRect((i*977%1000)/1000*CW,(i*571%1000)/1000*hy*.85,1.5,1.5)}}
-  for(let i=0;i<8;i++){let x=((i*.83-R.head*.6)%5.2+5.2)%5.2-2.6;x=CW/2+x*F*.45;const y=hy*(.18+.12*(i%3)),w=CW*(.08+.04*(i%3));
+  for(let i=0;i<8;i++){let x=((i*.83-HD*.6)%5.2+5.2)%5.2-2.6;x=CW/2+x*F*.45;const y=hy*(.18+.12*(i%3)),w=CW*(.08+.04*(i%3));
     cx.fillStyle=`rgba(${L>.5?'255,255,255':'120,130,160'},${.12+.3*L})`;for(let k=0;k<4;k++){cx.beginPath();cx.ellipse(x+(k-1.5)*w*.45,y+((k%2)?-w*.06:w*.02),w*.5,w*.16,0,0,7);cx.fill()}}
   /* 遠山（大氣透視） */
   const lay=R.mode?[[[96,118,140],.36,1,.6,.55],[[64,96,80],.22,1.7,1,.25]]:[[[110,128,148],.13,1,.6,.6],[[78,104,92],.07,1.8,1,.35]];
   lay.forEach(([c,hg,sc,par,hz],i)=>{const base=lit(c);const gg=cx.createLinearGradient(0,hy-CH*hg*.6,0,hy);gg.addColorStop(0,fz(base,hz*.6));gg.addColorStop(1,fz(base,hz+.3));
-    cx.fillStyle=gg;cx.beginPath();cx.moveTo(0,hy+2);
-    for(let x=0;x<=CW;x+=CW/120){const X=(x/CW-.5)*1000+(R.head*F*par)/CW*1000;cx.lineTo(x,hy-(ridge(X,sc,i*3.1)+.8)*CH*hg*.5)}cx.lineTo(CW,hy+2);cx.fill()});
-  cx.fillStyle=fz(lit(R.mode?[52,84,48]:[96,122,74]),.5);cx.fillRect(0,hy,CW,CH-hy);
+    cx.fillStyle=gg;cx.beginPath();cx.moveTo(-CW*.3,hy+2);
+    for(let x=-CW*.3;x<=CW*1.3;x+=CW/120){const X=(x/CW-.5)*1000+(HD*F*par)/CW*1000;cx.lineTo(x,hy-(ridge(X,sc,i*3.1)+.8)*CH*hg*.5)}cx.lineTo(CW*1.3,hy+2);cx.fill()});
+  cx.fillStyle=fz(lit(R.mode?[52,84,48]:[96,122,74]),.5);cx.fillRect(-CW*.3,hy,CW*1.6,CH*1.4);
   /* 道路（遠→近） */
   const C={road:lit([86,89,94]),wh:lit([236,237,232]),ye:lit([238,188,48]),curb:lit([160,158,152]),grass:lit([92,122,70]),veg:lit([50,86,46]),rock:lit([128,118,104]),moss:lit([70,100,56])};
-  for(let i=NF-1;i>=-5;i--){
+  for(let i=NF-1;i>=-NB;i--){
     const d0=i*ST,d1=d0+ST,t=fogT(d0),a=R.s+d0,hv=hsh(Math.floor(a/ST));
     if(!R.mode){
       poly(quad(d0,d1,E+2.2,E+40),fz(C.grass.map(v=>v*(.92+.12*hv)),t),1);poly(quad(d0,d1,-E-2.2,-E-40),fz(C.grass.map(v=>v*(.92+.12*hsh(Math.floor(a/ST)+7))),t),1);
@@ -514,20 +536,24 @@ function render(){
   /* 夜間車燈照地 */
   if(L<.6){const q=pj(rp(12,R.ex));if(q){cx.save();cx.globalCompositeOperation='lighter';const r=F*5/q[2];cx.translate(q[0],q[1]);cx.scale(1,.35);
     g=cx.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,`rgba(255,240,210,${.35*(1-L)})`);g.addColorStop(1,'rgba(255,240,210,0)');cx.fillStyle=g;cx.beginPath();cx.arc(0,0,r,0,7);cx.fill();cx.restore()}}
+  { const fc=FOG.map(v=>v|0);g=cx.createLinearGradient(0,hy-CH*.05,0,hy+CH*.07);g.addColorStop(0,`rgba(${fc},0)`);g.addColorStop(.5,`rgba(${fc},.5)`);g.addColorStop(1,`rgba(${fc},0)`);
+    cx.fillStyle=g;cx.fillRect(-CW*.3,hy-CH*.05,CW*1.6,CH*.12); }
   /* 物件（遠→近） */
   const objs=[];
   if(!R.mode){
-    for(let j=Math.floor((R.s-10)/9);j<=Math.floor((R.s+FD)/9);j++)[-1,1].forEach(sd=>{const h=hsh(j*2+(sd>0)),d=j*9-R.s;if(h<.78)objs.push({k:'b',d,sd,h,j:j*2+(sd>0)})});
-    for(let j=Math.floor((R.s-10)/32);j<=Math.floor((R.s+FD)/32);j++)objs.push({k:'p',d:j*32-R.s+5});
-    for(let j=Math.floor((R.s-10)/16);j<=Math.floor((R.s+FD)/16);j++)objs.push({k:'st',d:j*16-R.s+12,sd:j%2?1:-1,h:hsh(j+.5)});
+    for(let j=Math.floor((R.s-16)/9);j<=Math.floor((R.s+FD)/9);j++)[-1,1].forEach(sd=>{const h=hsh(j*2+(sd>0)),d=j*9-R.s;if(h<.78)objs.push({k:'b',d,sd,h,j:Math.abs(j*2+(sd>0))})});
+    for(let j=Math.floor((R.s-16)/32);j<=Math.floor((R.s+FD)/32);j++)objs.push({k:'p',d:j*32-R.s+5});
+    for(let j=Math.floor((R.s-16)/16);j<=Math.floor((R.s+FD)/16);j++)objs.push({k:'st',d:j*16-R.s+12,sd:j%2?1:-1,h:hsh(j+.5)});
   }else{
-    for(let j=Math.floor((R.s-10)/6);j<=Math.floor((R.s+FD)/6);j++)[-1,1].forEach(sd=>{const h=hsh(j*3+(sd>0));if(h<.85)objs.push({k:'t',d:j*6-R.s+h*3,sd,h})});
+    for(let j=Math.floor((R.s-16)/6);j<=Math.floor((R.s+FD)/6);j++)[-1,1].forEach(sd=>{const h=hsh(j*3+(sd>0));if(h<.85)objs.push({k:'t',d:j*6-R.s+h*3,sd,h})});
     for(let j=Math.floor((R.s-6)/4);j<=Math.floor((R.s+150)/4);j++)objs.push({k:'g',d:j*4-R.s});
   }
   R.cars.forEach(v=>objs.push({k:'v',d:v.d,v}));
   objs.sort((a,b)=>b.d-a.d);
   for(const o of objs){
-    if(o.d<-6||o.d>FD-4)continue;
+    if(o.d<-15||o.d>FD-4)continue;
+    if(o.k==='v'&&o.d>sh.cd-9&&o.d<sh.cd+11&&o.v.l>sh.lo&&o.v.l<sh.hi)continue; // 攝影車所在車道淨空
+    if(sh.s!=='track'&&o.k!=='v'&&o.d<sh.cd+({b:1,st:11,p:4,t:6,g:0}[o.k]||0))continue; // 鏡頭旁的樹／電線桿不擋畫面
     const t=fogT(o.d);
     if(o.k==='v')veh(o.v,t);
     else if(o.k==='b')building(o,E,t);
@@ -542,10 +568,29 @@ function render(){
   }
   /* 自己 */
   moto({d:0,l:R.ex,op:false,col:[238,240,243],jk:[44,48,56],pn:[38,52,86],hm:[242,194,48]},0,true);
-  /* 霧化地平線、暗角 */
-  const fc=FOG.map(v=>v|0);g=cx.createLinearGradient(0,hy-CH*.05,0,hy+CH*.07);g.addColorStop(0,`rgba(${fc},0)`);g.addColorStop(.5,`rgba(${fc},.5)`);g.addColorStop(1,`rgba(${fc},0)`);
-  cx.fillStyle=g;cx.fillRect(0,hy-CH*.05,CW,CH*.12);
-  g=cx.createRadialGradient(CW/2,CH/2,CH*.35,CW/2,CH/2,CH);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.42)');cx.fillStyle=g;cx.fillRect(0,0,CW,CH);
+  cx.restore();
+  /* 速度感：畫面邊緣的動態模糊線 */
+  if(R.v>4&&sh.s!=='drone'){const kk=Math.min(1,(R.v-4)/16),fr=Math.floor(R.t*24);cx.save();cx.strokeStyle='#fff';cx.lineWidth=Math.max(1,CW/1100);
+    for(let i=0;i<26;i++){const a=hsh(i*13.1+fr)*Math.PI*2,r0=Math.max(CW,CH)*(.42+hsh(i+fr*.7)*.25),r1=r0+CH*.22*kk;cx.globalAlpha=.08*kk;
+      cx.beginPath();cx.moveTo(CW/2+Math.cos(a)*r0,hy+Math.sin(a)*r0);cx.lineTo(CW/2+Math.cos(a)*r1,hy+Math.sin(a)*r1);cx.stroke()}cx.restore()}
+  /* 暗角、開場電影黑邊、剪接閃黑 */
+  g=cx.createRadialGradient(CW/2,CH/2,CH*.35,CW/2,CH/2,CH);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.45)');cx.fillStyle=g;cx.fillRect(0,0,CW,CH);
+  if(R.title){cx.fillStyle='#000';const bh=CH*.07;cx.fillRect(0,0,CW,bh);cx.fillRect(0,CH-bh,CW,bh)}
+  const fa=Math.max(0,1-(performance.now()/1000-R.sh0)/.3)*.55;if(fa>0){cx.fillStyle=`rgba(0,0,0,${fa})`;cx.fillRect(0,0,CW,CH)}
+}
+/* 鏡頭清單：每 6～7 秒剪接一次 */
+const SHOTS={ride:['chase','low','track','chase','pov','low'],title:['drone','low','track','chase']};
+function camShot(){
+  const list=R.title?SHOTS.title:SHOTS.ride,dur=R.title?7:6.5,now=performance.now()/1000;
+  if(R.shot==null||now-R.sh0>dur){R.shot=R.shot==null?0:(R.shot+1)%list.length;R.sh0=now;R.cut=1}
+  const s=list[R.shot],u=Math.min(1,(now-R.sh0)/dur),ex=R.ex,ln=R.lean||0,b=Math.sin(R.t*9)*.012*Math.min(1,R.v/10);
+  let cd,cl,ch,tg,roll=0,fov=1;
+  if(s==='chase'){cd=-7.2;cl=ex*.92-ln*1.5;ch=2.3+b;tg=rp(14,ex,1.1);roll=ln*.35}                          // 穩定器跟拍
+  else if(s==='low'){cd=-6+u*.8;cl=ex-.9;ch=1+b;tg=rp(12,ex,1.2);roll=ln*.25;fov=1.15}                      // 低角度長鏡頭
+  else if(s==='track'){cd=lerp(-5,2.5,u);cl=R.mode?-2.6:ex-7.5;ch=1.6+b*.5;tg=rp(2,ex,.9);fov=1.1}         // 跟拍車側拍（望遠）
+  else if(s==='pov'){cd=-.08;cl=ex;ch=1.62+b*2;tg=rp(24,ex*.97,1.2);roll=ln*.85;fov=.78}                     // 安全帽第一人稱
+  else{const e=1-Math.pow(1-Math.min(1,u*1.6),3);cd=lerp(-26,-8,e);cl=ex*.6+lerp(-3,0,e);ch=lerp(14,2.6,e);tg=rp(lerp(40,14,e),ex,1);roll=lerp(.05,0,e);fov=.95} // 空拍下降到跟拍
+  return{cp:rp(cd,cl,ch),tg,roll,fov,s,cd,lo:Math.min(cl,ex)-2.5,hi:Math.max(cl,ex)-1};
 }
 function tree(p,r,t,col){const q=pj(p);if(!q)return;const rad=F*r/q[2];if(rad<.8)return;
   const base=lit(col);[[0,0,1],[-.55,.25,.75],[.55,.2,.78],[0,-.45,.7]].forEach(([dx,dy,s])=>{const x=q[0]+dx*rad,y=q[1]+dy*rad,rr=rad*s;
@@ -638,7 +683,7 @@ resize();requestAnimationFrame(frame);
 /* ===== 標題 ===== */
 let pickR=0,pickC='台北',G=null;
 function title(){
-  G=null;mapShow(false);R.draw=true;if(R.mode)setMode(0);R.vt=11;R.hour=16.6;
+  G=null;mapShow(false);R.draw=true;if(R.mode)setMode(0);R.vt=11;R.hour=16.6;R.title=true;R.shot=null;
   $('tPts').textContent=store.get('hdk_pts',0);$('tLaps').textContent=store.get('hdk_laps',0);$('tOdoAll').textContent=Math.round(store.get('hdk_odo',0));$('tLv').textContent=lvTxt(lvOf(store.get('hdk_xp',0)));
   rsel();show('vTitle');
 }
@@ -690,11 +735,11 @@ function start(ri,city){
   G.legs=seq.slice(0,-1).map((n,k)=>legPts(n,seq[k+1]));
   G.route=G.legs.flat();G.legL=G.legs.map(plen);G.cum=G.legL.map((_,k)=>G.legL.slice(0,k).reduce((a,b)=>a+b,0));
   $('mPlan').setAttribute('points',ptsStr(G.route));
-  R.vt=0;R.v=0;R.hour=START_H;
+  R.vt=0;R.v=0;R.hour=START_H;R.title=false;R.shot=null;
   show('vGame');buildRuler();hud();
   $('cap').textContent=`起點 ${city}`;$('hint').textContent='';$('cbar').hidden=true;
   mapShow(true);
-  options(`油箱已加滿 · 路線「${esc(r.name)}」共 ${r.km} km<br><span class="dim">沿途自動騎，數值到 70／80／90% 會問你要不要停</span>`,[{t:'出發',key:'SPACE',pri:1,fn:()=>leg(seq[1]).mtn?mtnAsk():drive()}]);
+  options(`油箱已加滿 · 路線「${esc(r.name)}」共 ${r.km} km<br><span class="dim">沿途自動騎，數值到 80／90／95% 會問你要不要停</span>`,[{t:'出發',key:'SPACE',pri:1,fn:()=>leg(seq[1]).mtn?mtnAsk():drive()}]);
 }
 function buildRuler(){
   const total=ROUTES[G.ri].km;let acc=0;
@@ -723,11 +768,11 @@ function hud(v=G,spd=0){
   const me=$('rMe');if(me)me.style.left=(v.km/ROUTES[G.ri].km*96+2)+'%';
 }
 
-/* 連續騎乘：不再每個城市停；油量消耗、我要尿尿到 70/80/90% 時自動詢問要不要停 */
+/* 連續騎乘：不再每個城市停；油量消耗、我要尿尿到 80/90/95% 時自動詢問要不要停 */
 const HOUR=1600; // 每遊戲小時的實際毫秒
 const GK=['fuel','pee'];
 const gval=g=>g==='fuel'?(1-Math.max(0,G.fuel)/G.bike.tank)*100:Math.max(0,G[g]);
-const thOf=v=>v>=90?90:v>=80?80:v>=70?70:0;
+const thOf=v=>v>=95?95:v>=90?90:v>=80?80:0;
 function rewarn(){for(const g of GK)G.warn[g]=thOf(gval(g))}
 const near=()=>G.lp<.5?G.seq[G.idx]:G.seq[G.idx+1];
 const inMtn=()=>G.idx<G.seq.length-1&&leg(G.seq[G.idx+1]).mtn&&G.lp>0;
@@ -765,13 +810,13 @@ function drive(){
 function halt(){if(!G)return;G.busy=false;G.run++;R.vt=0;$('cbar').hidden=true;$('hint').textContent=''}
 function check(){if(G.fuel<=0)return'fuel';if(G.pee>=100)return'pee';return null}
 const FAIL={fuel:'油用完了，牽車走到天亮…',pee:'忍不住了…褲子濕了。',queue:'排隊排到尿出來…'};
-const GLBL={fuel:v=>`油量只剩 ${Math.round(100-v)}%`,pee:v=>`我要尿尿已經 ${Math.round(v)}%`};
+const GLBL={fuel:v=>`油量只剩 ${Math.round(100-v)}%`,pee:v=>`膀胱要炸了（${Math.round(v)}%）`};
 const stopCards=()=>[{t:'加油站',key:'G',s:'加油・上廁所',fn:()=>stop('gas')}];
 function warnAsk(g){
   mapShow(true);const v=gval(g),L=leg(G.seq[G.idx+1]);
   $('cap').textContent=place();
   if(L.mtn)return options(`⚠ ${GLBL[g](v)}！山裡沒有補給，撐到出口還有 ${Math.ceil(L.km*(1-G.lp))} km<br>${statLine()}`,[{t:'繼續騎',key:'SPACE',pri:1,fn:drive}],1);
-  options(`⚠ ${GLBL[g](v)}，要停下來嗎？<br>${statLine()}`,[...stopCards(),{t:'繼續騎',key:'SPACE',pri:1,s:'再撐一下',fn:drive}],v>=90);
+  options(`⚠ ${g==='pee'?'膀胱要炸了，要上廁所嗎？':GLBL[g](v)+'，要停下來加油嗎？'}<br>${statLine()}`,[...stopCards(),{t:'繼續騎',key:'SPACE',pri:1,s:'再撐一下',fn:drive}],v>=90);
 }
 function mtnAsk(){
   mapShow(true);const n=G.seq[G.idx+1],L=leg(n);
@@ -808,14 +853,9 @@ async function act(a){
 }
 
 /* ===== 廁所小遊戲 ===== */
-function layout(n){
-  const a=[2,3,4,5,6];
-  if(n===1)return[pick(a)];if(n===2)return[pick([2,3]),pick([5,6])];
-  if(n===3)return[2,4,6];if(n===4)return[1,3,5,7];
-  if(n===5){const e=[pick([2,3]),pick([5,6])];return[1,2,3,4,5,6,7].filter(x=>!e.includes(x))}
-  if(n===6){const e=pick(a);return[1,2,3,4,5,6,7].filter(x=>x!==e)}
-  return[];
-}
+// 5 個小便斗：陌生人站 1/3/5 或 2/4
+const NU=5,SLOTS=[1,2,3,4,5],LAYOUTS=[[1,3,5],[2,4]];
+const SX=u=>u*60,PS=.9;
 /* 陌生人造型（背面）：膚色、髮型、帽子、上衣、褲子、體型、配件隨機 */
 const SKIN=['#f3cfae','#e8b892','#d29a6c','#b07a4f','#8a5a3a'];
 const HAIRC=['#151515','#2a1d12','#3d2817','#5a3a1e','#1c1c22'];
@@ -829,8 +869,12 @@ function rndPerson(){
 }
 // 玩家：不戴帽子的帥哥——蓬鬆後梳黑髮、寬肩窄腰、白色合身 T、黑色窄管褲、白球鞋
 const ME={skin:'#f3cfae',hair:'hunk',hc:'#141418',top:'plain',sc:'#f6f6f4',pants:'long',pc:'#1c1d21',shoe:'#f2f2f2',bag:false,fit:1,w:.96,h:1.1};
-function person(t,x,y,sc=1,lk=0){
+function person(t,x,y,sc=1,lk=0,md=null){
   const S=t.skin,armC=t.top==='tank'?S:t.sc;let s='';
+  const aura=md&&md.aura,sad=md==='sad';
+  // 賽亞人式氣場：身後的火焰光暈（顏色＝鐵／銀／金）
+  if(aura)s+=`<g class="aura" filter="url(#ab)"><path d="M-36 2Q-48 -40 -31 -72Q-38 -102 -17 -106Q-11 -126 0 -138Q11 -126 17 -106Q38 -102 31 -72Q48 -40 36 2Z" fill="${aura}" opacity=".6"/>
+    <path d="M-25 0Q-33 -36 -21 -64Q-23 -90 -8 -96Q-4 -112 0 -120Q4 -112 8 -96Q23 -90 21 -64Q33 -36 25 0Z" fill="#fff" opacity=".5"/></g>`;
   if(t.pants==='shorts')s+=`<path d="M-6 -12V-2M6 -12V-2" stroke="${S}" stroke-width="7"/><path d="M-15 -26h30v14h-30z" fill="${t.pc}"/>`;
   else s+=t.fit?`<path d="M-5 -27V-2M5 -27V-2" stroke="${t.pc}" stroke-width="8.5"/>`:`<path d="M-6 -27V-2M6 -27V-2" stroke="${t.pc}" stroke-width="10"/>`;
   s+=t.flip?`<path d="M-10 0h8M2 0h8" stroke="${S}" stroke-width="3" stroke-linecap="round"/><path d="M-11 1h10M1 1h10" stroke="#3a6" stroke-width="2"/>`
@@ -848,7 +892,7 @@ function person(t,x,y,sc=1,lk=0){
   if(t.top==='vest')s+=`<path d="M-15 -24L-14 -57H-6V-24ZM15 -24L14 -57H6V-24Z" fill="#ff7a1a"/><path d="M-15 -36H15M-15 -32H15" stroke="#e8ff5a" stroke-width="2.4"/>`;
   if(t.top==='hood')s+=`<path d="M-10 -58Q0 -48 10 -58Q8 -63 0 -64Q-8 -63 -10 -58Z" fill="${t.sc}" stroke="rgba(0,0,0,.5)" stroke-width="1"/>`;
   if(t.bag)s+=`<rect x="-11" y="-56" width="22" height="25" rx="5" fill="#2b2f36" stroke="#000" stroke-width="1"/><path d="M-11 -50H11" stroke="#444a52" stroke-width="2"/>`;
-  s+=`<path d="M-4 -63V-58H4V-63Z" fill="${S}"/><g transform="translate(${(lk*3).toFixed(2)} 0) rotate(${(lk*9).toFixed(1)} 0 -62)"><circle cx="-13" cy="-71" r="3" fill="${S}"/><circle cx="13" cy="-71" r="3" fill="${S}"/><circle cx="0" cy="-72" r="13" fill="${S}" stroke="rgba(0,0,0,.6)" stroke-width="1.2"/>`;
+  s+=`<path d="M-4 -63V-58H4V-63Z" fill="${S}"/><g transform="translate(${(lk*3).toFixed(2)} ${sad?4:0}) rotate(${(lk*9).toFixed(1)} 0 -62)"><circle cx="-13" cy="-71" r="3" fill="${S}"/><circle cx="13" cy="-71" r="3" fill="${S}"/><circle cx="0" cy="-72" r="13" fill="${S}" stroke="rgba(0,0,0,.6)" stroke-width="1.2"/>`;
   const H=t.hc,back='M-13 -71A13 13 0 1 1 13 -71Q12 -63 0 -61Q-12 -63 -13 -71Z';
   switch(t.hair){
     case'short':s+=`<path d="${back}" fill="${H}"/>`;break;
@@ -871,10 +915,17 @@ function person(t,x,y,sc=1,lk=0){
   if(a>.12){
     s+=`<ellipse cx="${d*(13-5*a)}" cy="-70" rx="${1+5*a}" ry="${6+2*a}" fill="${S}"/>
       <path d="M${d*(12.5)} -73 L${d*(13+3.5*a)} -69 L${d*12.5} -67Z" fill="${S}" stroke="rgba(0,0,0,.45)" stroke-width=".8"/>
-      <circle cx="${d*(10.5-1*a)}" cy="-74" r="${.6+.8*a}" fill="#111"/><path d="M${d*(8.5-a)} -77.5 L${d*(12.5-a)} -77" stroke="${t.hc||'#222'}" stroke-width="1.2"/>`;
+      <circle cx="${d*(10.5-1*a)}" cy="-74" r="${.6+.8*a}" fill="#111"/><path d="M${d*(8.5-a)} ${sad?-78.5:-77.5} L${d*(12.5-a)} ${sad?-76:-77}" stroke="${t.hc||'#222'}" stroke-width="1.2"/>`;
+    if(sad)s+=`<path d="M${d*8.5} -64.5 Q${d*10.5} -66.5 ${d*12.5} -64.5" stroke="#111" stroke-width="1" fill="none"/><path d="M${d*10} -72 q${d*.8} 3 0 4.5 q${-d*.8} -1.5 0 -4.5Z" fill="#7fd4ff"/>`;
   }
+  if(aura)s+=`<path d="M-14 -76 L-24 -94 L-9 -86 L-7 -108 L1 -90 L9 -108 L11 -88 L24 -98 L15 -78 Q0 -84 -14 -76Z" fill="${aura}" stroke="rgba(0,0,0,.35)" stroke-width="1"/>`;
+  if(sad)s+=`<path d="M-13 -80 A13 13 0 0 1 13 -80 L13 -74 L-13 -74Z" fill="#3a4bd8" opacity=".25"/>
+    <g stroke="#7f8cff" stroke-width="1.6" stroke-linecap="round"><path d="M-12 -104V-95M-4 -108V-98M4 -108V-98M12 -104V-95"/></g>
+    <path d="M17 -86 q2 4 0 6 q-2 -2 0 -6Z" fill="#7fd4ff"/>`;
   s+=`</g>`;
-  return`<g transform="translate(${x} ${y}) scale(${(sc*t.w).toFixed(3)} ${(sc*t.h).toFixed(3)})">${s}</g>`;
+  if(aura)s+=`<g class="spark" stroke="#fff" stroke-width="1.4" fill="none"><path d="M-30 -40 l5 -6 l-3 0 l5 -7"/><path d="M28 -60 l-5 -6 l3 0 l-5 -7"/></g>`;
+  const glow=aura?` style="filter:drop-shadow(0 0 3px ${aura}) drop-shadow(0 0 9px ${aura})"`:'';
+  return`<g transform="translate(${x} ${y}${sad?' ':''}) scale(${(sc*t.w).toFixed(3)} ${(sc*t.h*(sad?.97:1)).toFixed(3)})"${glow}>${s}</g>`;
 }
 function wcEnter(){
   const door=(x,c,t,sym)=>`<rect x="${x-34}" y="70" width="68" height="132" fill="#0b0f12" stroke="#6e6656" stroke-width="5"/>
@@ -899,50 +950,58 @@ async function walkIn(){
 }
 let CROWD={};
 function wcDraw(occ,me){
-  let s=`<defs><linearGradient id="wl" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2a3a3c"/><stop offset="1" stop-color="#1a2426"/></linearGradient></defs>
+  let s=`<defs><linearGradient id="wl" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2a3a3c"/><stop offset="1" stop-color="#1a2426"/></linearGradient>
+    <filter id="ab" x="-60%" y="-40%" width="220%" height="180%"><feGaussianBlur stdDeviation="2.6"/></filter></defs>
   <rect width="360" height="260" fill="url(#wl)"/><g stroke="#33494b" stroke-width="1">${Array.from({length:13},(_,i)=>`<path d="M${i*30} 0V200"/>`).join('')}${Array.from({length:7},(_,i)=>`<path d="M0 ${i*30}H360"/>`).join('')}</g>
   <rect x="0" y="0" width="360" height="14" fill="#0d1114"/><rect x="60" y="4" width="240" height="4" rx="2" fill="#dff6ff"/>
   <rect y="200" width="360" height="60" fill="#3a3d40"/><path d="M0 200H360" stroke="#55595e" stroke-width="2"/>`;
-  for(let i=1;i<=7;i++){const x=i*45;
-    s+=`<g class="slot" data-u="${i}"><rect x="${x-14}" y="110" width="28" height="56" rx="12" fill="#e9eef1" stroke="#9aa5ad" stroke-width="2"/><ellipse cx="${x}" cy="135" rx="7" ry="12" fill="#c8dbe6"/><text x="${x}" y="98" text-anchor="middle" font-size="12" font-weight="800" fill="#9fb3b8">${i}</text>`;
-    if(occ.includes(i)){if(!CROWD[i])CROWD[i]=rndPerson();s+=`<g id="wp${i}">${person(CROWD[i],x,206,.82)}</g>`}
-    else if(i===me)s+=`<g id="wp${i}">${person(ME,x,206,.82)}</g><path d="M${x-6} 58 l6 8 l6 -8" stroke="#ffc21a" stroke-width="3" fill="none"/>`;
-    else if(me==null)s+=`<rect x="${x-18}" y="104" width="36" height="96" fill="transparent"/><rect x="${x-14}" y="180" width="28" height="16" rx="8" fill="none" stroke="#ffc21a"/><text x="${x}" y="192" text-anchor="middle" font-size="10" font-weight="800" fill="#ffc21a">空</text>`;
+  for(const i of SLOTS){const x=SX(i);
+    s+=`<g class="slot" data-u="${i}"><rect x="${x-16}" y="104" width="32" height="64" rx="13" fill="#e9eef1" stroke="#9aa5ad" stroke-width="2"/><ellipse cx="${x}" cy="132" rx="8" ry="14" fill="#c8dbe6"/><text x="${x}" y="94" text-anchor="middle" font-size="14" font-weight="800" fill="#9fb3b8">${i}</text>`;
+    if(occ.includes(i)){if(!CROWD[i])CROWD[i]=rndPerson();s+=`<g id="wp${i}">${person(CROWD[i],x,206,PS)}</g>`}
+    else if(i===me)s+=`<g id="wp${i}">${person(ME,x,206,PS)}</g>`;
+    else if(me==null)s+=`<rect x="${x-24}" y="100" width="48" height="100" fill="transparent"/><rect x="${x-18}" y="176" width="36" height="20" rx="10" fill="none" stroke="#ffc21a" stroke-width="1.5"/><text x="${x}" y="191" text-anchor="middle" font-size="13" font-weight="800" fill="#ffc21a">空</text>`;
     s+=`</g>`;}
   $('wcSvg').innerHTML=s+`<g id="wcFx"></g>`;
 }
 /* 轉頭動畫：u=小便斗編號，dir=-1 看左、1 看右、0 看前 */
-const LOOK={},TURN={};
+const LOOK={},TURN={},MOOD={};
+const paint=(u,me)=>{const g=$('wp'+u);if(g)g.innerHTML=person(u===me?ME:CROWD[u],SX(u),206,PS,LOOK[u]||0,MOOD[u])};
 function turn(u,dir,me,ms=260){
-  const g=$('wp'+u);if(!g)return;const t=u===me?ME:CROWD[u],from=LOOK[u]||0,t0=performance.now(),id=(TURN[u]||0)+1;TURN[u]=id;
+  const g=$('wp'+u);if(!g)return;const from=LOOK[u]||0,t0=performance.now(),id=(TURN[u]||0)+1;TURN[u]=id;
   const f=now=>{if(TURN[u]!==id||!g.isConnected)return;const p=Math.min(1,(now-t0)/ms),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
-    LOOK[u]=from+(dir-from)*e;g.innerHTML=person(t,u*45,206,.82,LOOK[u]);if(p<1)requestAnimationFrame(f)};
+    LOOK[u]=from+(dir-from)*e;paint(u,me);if(p<1)requestAnimationFrame(f)};
   requestAnimationFrame(f);
 }
+/* 表情／氣場：m='sad' 低落，{aura:顏色} 賽亞人發光 */
+function mood(u,m,me,ms=2400){MOOD[u]=m;paint(u,me);const id=(MOOD['_'+u]||0)+1;MOOD['_'+u]=id;setTimeout(()=>{if(MOOD['_'+u]===id){delete MOOD[u];paint(u,me)}},ms)}
 /* 頭上的對話泡泡：u=小便斗編號 */
 function fx(map){
-  $('wcFx').innerHTML=Object.entries(map).map(([u,[t,c]])=>{const x=u*45;
-    return`<g transform="translate(${x} 70)"><rect x="-22" y="-16" width="44" height="26" rx="9" fill="${c}" stroke="#000" stroke-width="1.5"/><path d="M-4 10 L0 17 L4 10Z" fill="${c}"/><text y="3" text-anchor="middle" font-size="13" font-weight="900" fill="#111">${t}</text></g>`}).join('');
+  $('wcFx').innerHTML=Object.entries(map).map(([u,[t,c]])=>{const x=SX(+u);
+    return`<g transform="translate(${x} 52)"><rect x="-28" y="-18" width="56" height="30" rx="10" fill="${c}" stroke="#000" stroke-width="1.5"/><path d="M-5 12 L0 20 L5 12Z" fill="${c}"/><text y="4" text-anchor="middle" font-size="16" font-weight="900" fill="#111">${t}</text></g>`}).join('');
 }
 
 /* ===== 第二階段：偷看／被偷看、雞雞等級 ===== */
-const LV=['小蝦米','花生米','小黃瓜','鳥仔腳','熱狗','大亨堡','香腸王','法國麵包','擎天柱','傳說之槍'];
-const lvOf=xp=>Math.min(10,1+Math.floor(Math.max(0,xp)/4));
-const lvTxt=l=>`Lv${l} ${LV[l-1]}`;
+// 雞雞等級：鐵（自信 0+）→ 銀（8+）→ 黃金（24+）；陌生人隨機（鐵 45%、銀 35%、金 20%）
+const TIER=[{n:'鐵雞雞',s:'鐵',c:'#5b6068',up:0},{n:'銀雞雞',s:'銀',c:'#dfe7f0',up:8},{n:'黃金雞雞',s:'金',c:'#ffc928',up:24}];
+const lvOf=xp=>xp>=TIER[2].up?2:xp>=TIER[1].up?1:0;
+const lvTxt=l=>TIER[l].n;
+const rndTier=()=>{const r=Math.random();return r<.45?0:r<.8?1:2};
 function addXp(n){store.set('hdk_xp',Math.max(0,store.get('hdk_xp',0)+n))}
 function urinal(people,me){
   const nbs=[me-1,me+1].filter(x=>people.includes(x)),DUR=7000,WIN=1100;
   const lv0=lvOf(store.get('hdk_xp',0)),nlv={},ev={},peeked={};let xp=0;
-  nbs.forEach(u=>{nlv[u]=1+rnd(10);if(Math.random()<.7)ev[u]={at:1000+Math.random()*(DUR-2800),st:'idle'}});
+  nbs.forEach(u=>{nlv[u]=rndTier();if(Math.random()<.7)ev[u]={at:1000+Math.random()*(DUR-2800),st:'idle'}});
   const side=u=>u<me?'左邊':'右邊';
-  for(const k in LOOK)delete LOOK[k];
+  for(const k in LOOK)delete LOOK[k];for(const k in MOOD)delete MOOD[k];
+  // 比等級：贏的人賽亞人發光，輸的人低落
+  const duel=u=>{const d=lv0-nlv[u];if(d>0){mood(me,{aura:TIER[lv0].c},me);mood(u,'sad',me)}else if(d<0){mood(u,{aura:TIER[nlv[u]].c},me);mood(me,'sad',me)}return d};
   const look=(u,dir,back)=>{turn(u,dir,me);if(back)setTimeout(()=>turn(u,0,me,380),back)};
   const toMe=u=>Math.sign(me-u),toU=u=>Math.sign(u-me);
   const btn=(u,k)=>nbs.includes(u)?`<button class="gb" style="flex:1;margin:0" data-p="${u}" data-key="${k}"><span class="key">${k}</span>偷看${side(u)}</button>`:'';
   wp(`<div class="note" id="uMsg">${nbs.length?['旁邊有人…眼睛看前面。','左右夾擊，空氣凝結。'][nbs.length-1]+'小心有人偷看你！':'左右都沒人，完美。'}</div>
     <div class="bar"><i id="uB"></i></div>
     <div style="display:flex;gap:8px">${btn(me-1,'Q')}<button class="gb" style="flex:1.2;margin:0;border-color:var(--cyan)" id="uBlk" data-key="SPACE"><span class="key">␣</span>擋住</button>${btn(me+1,'E')}</div>
-    <p class="dim" style="margin:8px 0 0">你的等級：<b style="color:var(--amber)">${lvTxt(lv0)}</b> · 有人 👀 時按「擋住」；偷看別人可能被抓包</p>`);
+    <p class="dim" style="margin:8px 0 0">你的等級：<b style="color:${TIER[lv0].c}">${lvTxt(lv0)}</b> · 有人 👀 時按「擋住」；偷看別人可能被抓包</p>`);
   const msg=(h,bad)=>{const m=$('uMsg');m.innerHTML=h;m.classList.toggle('bad',!!bad)};
   const bub={};const redraw=()=>fx(bub);
   const clr=(u,ms=1200)=>setTimeout(()=>{delete bub[u];redraw()},ms);
@@ -961,18 +1020,18 @@ function urinal(people,me){
         return msg(`四目相交…和 ${u} 號同時偷看，超尷尬（自信 −1，+5 分鐘）`,1)}
       if(Math.random()<.3){if(e)e.st='done';xp-=1;setTimeout(()=>look(u,toMe(u),1300),250);G.min+=5;bub[u]=['💢','#ff9f9f'];bub[me]=['😅','#ffd23f'];redraw();clr(u,1600);clr(me,1600);
         return msg(`被 ${u} 號抓包！對方瞪你一眼（自信 −1，+5 分鐘）`,1)}
-      const d=lv0-nlv[u];xp+=d>0?2:d===0?1:-1;bub[me]=['👀','#ffd23f'];bub[u]=[`Lv${nlv[u]}`,'#fff'];redraw();clr(u,1800);clr(me,1800);
-      msg(`偷看成功：${u} 號是 <b>${lvTxt(nlv[u])}</b>。${d>0?'你贏了！自信 +2':d===0?'平手，自信 +1':'輸了…自信 −1'}`,d<0);
+      const d=duel(u);xp+=d>0?2:d===0?1:-1;bub[me]=['👀','#ffd23f'];bub[u]=[TIER[nlv[u]].s,TIER[nlv[u]].c];redraw();clr(u,2200);clr(me,1800);
+      msg(`偷看成功：${u} 號是 <b style="color:${TIER[nlv[u]].c}">${lvTxt(nlv[u])}</b>。${d>0?'你贏了，全身發光！自信 +2':d===0?'平手，自信 +1':'輸了…對方發光了，自信 −1'}`,d<0);
     });
     const f=now=>{
       if(fin)return;const t=now-t0;$('uB').style.width=Math.min(100,t/DUR*100)+'%';
       for(const u of nbs){const e=ev[u];if(!e)continue;
         if(e.st==='idle'&&t>=e.at){e.st='peek';e.t=t;look(u,toMe(u));bub[u]=['👀','#ffd23f'];redraw();msg(`⚠ ${u} 號在偷看你！快按「擋住」`,1)}
-        else if(e.st==='peek'&&t-e.t>WIN){e.st='done';const d=lv0-nlv[u];setTimeout(()=>turn(u,0,me,380),500);xp+=d>=0?2:-1;
-          bub[u]=[d>=0?'😮':'🤭','#fff'];redraw();clr(u,1500);
-          msg(d>=0?`${u} 號偷看後默默低下頭…被你比下去了（自信 +2）`:`${u} 號噗哧一笑…（自信 −1）`,d<0)}}
+        else if(e.st==='peek'&&t-e.t>WIN){e.st='done';const d=duel(u);setTimeout(()=>turn(u,0,me,380),900);xp+=d>0?2:d===0?1:-1;
+          bub[u]=[d>0?'😞':d<0?'😤':'😐','#fff'];redraw();clr(u,1800);
+          msg(d>0?`${u} 號偷看後默默低下頭…你的${TIER[lv0].n}發光了！（自信 +2）`:d<0?`${u} 號是${TIER[nlv[u]].n}，整個人發光…你輸了（自信 −1）`:`${u} 號看了一眼，旗鼓相當（自信 +1）`,d<0)}}
       if(t<DUR+400)return requestAnimationFrame(f);
-      fin=true;fx({});addXp(xp);const lv1=lvOf(store.get('hdk_xp',0));
+      fin=true;fx({});addXp(xp);const lv1=lvOf(store.get('hdk_xp',0));if(lv1>lv0){mood(me,{aura:TIER[lv1].c},me,1600)}
       msg(`尿完了。這次自信 ${xp>=0?'+':''}${xp}${lv1>lv0?` · <b style="color:var(--amber)">升級！${lvTxt(lv1)}</b>`:lv1<lv0?` · 降級：${lvTxt(lv1)}`:''}`,lv1<lv0);
       $('wcPanel').querySelectorAll('button').forEach(b=>b.disabled=true);
       setTimeout(()=>res(true),1600);
@@ -985,17 +1044,15 @@ async function toilet(){
   show('vToilet');CROWD={};wp(`<div class="note">左邊男廁、右邊女廁，走進男廁…</div>`);
   await walkIn();
   if(Math.random()<.2){
-    let q=1+rnd(3);wcDraw([1,2,3,4,5,6,7],null);
-    while(q>0){wp(`<div class="note bad">全部客滿！前面還有 ${q} 個人在排…</div><div class="bar"><i id="qb"></i></div>`);
+    let q=1+rnd(3);const q0=q;wcDraw(SLOTS,null);
+    while(q>0){wp(`<div class="note bad">全部客滿！前面還有 ${q} 個人在排…每等一個人，我要尿尿 +5%</div><div class="bar"><i id="qb"></i></div>`);
       requestAnimationFrame(()=>{const b=$('qb');if(b){b.style.transition='width 5s linear';b.style.width='100%'}});
-      await sleep(5000);q--}
-    G.pee+=20;hud();if(G.pee>=100)return false;
-    wp(`<div class="note">終於輪到你（等太久，我要尿尿 +20%）</div>`);await sleep(900);
+      await sleep(5000);q--;G.pee+=5;hud();if(G.pee>=100)return false}
+    wp(`<div class="note">終於輪到你（等了 ${q0} 個人，我要尿尿 +${q0*5}%）</div>`);await sleep(900);
   }
-  let occ;do{occ=[];for(let i=0;i<7;i++)if(Math.random()<2/3)occ.push(i)}while(occ.length===7);
-  const people=layout(occ.length);
+  const people=pick(LAYOUTS);
   wcDraw(people,null);
-  const free=[1,2,3,4,5,6,7].filter(u=>!people.includes(u));
+  const free=SLOTS.filter(u=>!people.includes(u));
   wp(`<div class="note">${people.length?`裡面有 ${people.length} 個人。`:'一個人都沒有！'}選一個空的小便斗（點畫面或按數字鍵）：</div>
   <div class="chips">${free.map(u=>`<button class="chip" data-u="${u}" data-key="${u}">${u}</button>`).join('')}</div><p class="dim" style="margin:0">你的等級：${lvTxt(lvOf(store.get('hdk_xp',0)))} · 選旁邊有人的位置可以偷看，但也會被偷看</p>`);
   const me=await new Promise(res=>{
