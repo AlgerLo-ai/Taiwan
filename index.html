@@ -404,7 +404,8 @@ function urinal(){
       setTimeout(()=>{
         if(fin||done[u])return;
         if(Math.random()<.7){// 對方 70% 擋下
-          POSE[u]=toMe(u);paint(u,me);look(u,toMe(u),900);setTimeout(()=>{delete POSE[u];paint(u,me)},900);
+          POSE[u]=toMe(u);paint(u,me);// 對方不回頭，只伸手遮住
+          setTimeout(()=>{delete POSE[u];paint(u,me)},900);
           bub[u]=['🛡','#7fe3ff'];bub[me]=['😅','#ffd23f'];redraw();clr(u,1400);clr(me,1400);
           msg(`被${side(u)}擋下來了！等一下再找機會`,1);e.st='idle';e.at=performance.now()-t0+1800+Math.random()*2600;
         }else{
