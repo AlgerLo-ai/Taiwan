@@ -2,7 +2,8 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#000">
 <title>比大小</title>
 <style>
 /* 比大小：從環島王拆出來的男廁小便斗小遊戲（深色玻璃 UI＋金黃主按鈕） */
@@ -16,7 +17,8 @@
 html,body{margin:0;height:100%;background:#0a0c0e;color:#fff;overflow:hidden;
   font:15px/1.45 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
-#app{position:fixed;inset:0}
+#app{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100vw,calc(100dvh * 9 / 19.5));overflow:hidden;container-type:inline-size;background:#0a0c0e}
+@media(min-aspect-ratio:10/19){html,body{background:#000}#app{box-shadow:0 0 0 1px rgba(255,255,255,.08),0 0 60px rgba(0,0,0,.8)}}
 .layer{position:absolute;inset:0;pointer-events:none}
 .layer>*{pointer-events:auto}
 .view{display:none}.view.on{display:block}
@@ -46,10 +48,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 
 /* ---------- 標題 ---------- */
 .brand{position:absolute;left:max(20px,env(safe-area-inset-left));top:calc(7vh + 10px);z-index:1}
-.brand h1{margin:0;font-size:clamp(48px,11vw,80px);font-weight:900;letter-spacing:.08em;line-height:1;color:#fff;text-shadow:0 3px 18px rgba(0,0,0,.7),0 0 30px rgba(255,194,26,.35)}
+.brand h1{margin:0;font-size:clamp(44px,19cqw,80px);font-weight:900;letter-spacing:.08em;line-height:1;color:#fff;text-shadow:0 3px 18px rgba(0,0,0,.7),0 0 30px rgba(255,194,26,.35)}
 .brand p{margin:6px 0 0;font-size:13px;font-weight:700;letter-spacing:.2em;color:#fff;text-shadow:0 1px 6px #000}
 .tr{position:absolute;right:16px;top:calc(7vh + 10px)}
-.tsheet{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:14px;border-radius:18px;background:rgba(10,12,14,.78);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.tsheet{position:absolute;left:50%;bottom:calc(7vh + 10px);z-index:3;transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:14px;border-radius:18px;background:rgba(10,12,14,.78);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .tsheet h3{margin:2px 2px 8px;font-size:13px;letter-spacing:.14em;color:var(--amber)}
 .stats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 
@@ -72,7 +74,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 
 /* ---------- 廁所 ---------- */
 .wc{position:absolute;inset:0;background:#0d1114}
-.wc svg{position:absolute;left:0;top:0;width:100%;height:calc(100% - 190px);transition:transform .3s ease}
+.wc svg{position:absolute;left:0;top:0;width:100%;height:calc(100% - 290px);transition:transform .3s ease}
 .slot{cursor:pointer}
 .sheet{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:14px;border-radius:18px;background:rgba(10,12,14,.7);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .sheet h3{margin:2px 2px 10px;font-size:15px;letter-spacing:.14em;color:var(--amber)}
@@ -83,11 +85,11 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .aura{animation:aura .14s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}
 @keyframes aura{to{transform:scale(1.07,1.13);opacity:.7}}
 .spark{animation:spark .2s steps(2) infinite}@keyframes spark{50%{opacity:0}}
-@media(max-width:640px){.wc svg{height:calc(100% - 300px)}}
+
 .wc.fullv svg{height:100%}
 #lbx i{position:absolute;left:0;right:0;height:0;background:#000;transition:height .8s ease;pointer-events:none;z-index:2}#lbx i:first-child{top:0}#lbx i:last-child{bottom:0}
 .wc.cine #lbx i{height:7vh}
-.ualert{position:absolute;left:50%;top:10px;transform:translateX(-50%) scale(.6);opacity:0;transition:transform .12s,opacity .12s;background:#ff4a3d;color:#fff;font-weight:900;font-size:22px;padding:8px 18px;border-radius:14px;box-shadow:0 0 0 4px rgba(255,74,61,.35),0 8px 30px rgba(0,0,0,.5);white-space:nowrap;pointer-events:none;z-index:3}
+.ualert{position:absolute;left:50%;top:10px;transform:translateX(-50%) scale(.6);opacity:0;transition:transform .12s,opacity .12s;background:#ff4a3d;color:#fff;font-weight:900;font-size:clamp(14px,4.6cqw,22px);padding:8px 14px;border-radius:14px;top:calc(7vh + 8px);box-shadow:0 0 0 4px rgba(255,74,61,.35),0 8px 30px rgba(0,0,0,.5);white-space:nowrap;pointer-events:none;z-index:3}
 .ualert.on{opacity:1;transform:translateX(-50%) scale(1)}
 .ualert i{display:block;height:6px;margin-top:6px;border-radius:3px;background:#fff;transform-origin:left;animation:cd 1s linear forwards}@keyframes cd{to{transform:scaleX(0)}}
 .ustamp{position:absolute;left:50%;top:28%;transform:translate(-50%,-50%) rotate(-8deg) scale(2.4);opacity:0;font-size:40px;font-weight:900;color:#ff4a3d;border:5px solid #ff4a3d;border-radius:12px;padding:2px 16px;background:rgba(0,0,0,.4);transition:transform .22s cubic-bezier(.2,1.5,.5,1),opacity .15s;pointer-events:none;z-index:3;white-space:nowrap}
@@ -260,17 +262,17 @@ function wcEnter(){
     <linearGradient id="ws" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#8b8273"/><stop offset="1" stop-color="#6d6556"/></linearGradient>
     <linearGradient id="cone" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff4d6" stop-opacity=".22"/><stop offset="1" stop-color="#fff4d6" stop-opacity="0"/></linearGradient>
     <linearGradient id="fo" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#77746e"/><stop offset="1" stop-color="#3d3b38"/></linearGradient>
-    <clipPath id="flc"><rect x="-80" y="203" width="520" height="140"/></clipPath></defs>
-  <rect x="-80" y="-20" width="520" height="223" fill="url(#wa)"/>
+    <clipPath id="flc"><rect x="-80" y="203" width="520" height="420"/></clipPath></defs>
+  <rect x="-80" y="-320" width="520" height="304" fill="#2b2824"/><rect x="-80" y="-20" width="520" height="223" fill="url(#wa)"/>
   <g stroke="#a89e88" stroke-width="1">${[-60,0,60,120,180,240,300,360,420].map(x=>`<path d="M${x} -20V140"/>`).join('')}<path d="M-80 40H440M-80 100H440"/></g>
   <rect x="-80" y="140" width="520" height="63" fill="url(#ws)"/><path d="M-80 140H440" stroke="#e8e1d2" stroke-width="2"/><g stroke="#5c5548" stroke-width="1">${[-40,30,100,170,240,310,380].map(x=>`<path d="M${x} 140V203"/>`).join('')}</g>
   <rect x="-80" y="-20" width="520" height="16" fill="#2b2824"/>${[30,180,330].map(lamp).join('')}
   ${doors}
   <path d="M180 -4V16" stroke="#555" stroke-width="2"/><rect x="146" y="16" width="68" height="26" rx="4" fill="#1d2b4a" stroke="rgba(255,255,255,.4)"/><text x="180" y="34" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">廁所 WC</text>
   <path d="M164 58h32M172 50l-8 8 8 8" stroke="#2f6fd6" stroke-width="4" fill="none" stroke-linecap="round"/>
-  <rect x="-80" y="203" width="520" height="140" fill="url(#fo)"/>
+  <rect x="-80" y="203" width="520" height="420" fill="url(#fo)"/>
   <g clip-path="url(#flc)"><g transform="translate(0 406) scale(1 -1)" opacity=".16">${doors}</g>
-    <g stroke="#000" stroke-opacity=".25">${Array.from({length:15},(_,i)=>{const x=-80+i*40;return`<path d="M${x} 203L${(180+(x-180)*2.6).toFixed(0)} 343"/>`}).join('')}${[214,232,262,310].map(y=>`<path d="M-80 ${y}H440"/>`).join('')}</g></g>
+    <g stroke="#000" stroke-opacity=".25">${Array.from({length:15},(_,i)=>{const x=-80+i*40;return`<path d="M${x} 203L${(180+(x-180)*8).toFixed(0)} 623"/>`}).join('')}${[214,232,262,310,390,520].map(y=>`<path d="M-80 ${y}H440"/>`).join('')}</g></g>
   <path d="M-80 203H440" stroke="#2a2824" stroke-width="3"/>
   <g transform="translate(20 203)"><rect x="-12" y="-34" width="24" height="34" rx="3" fill="#5f666b"/><rect x="-13" y="-37" width="26" height="5" rx="2" fill="#3a3f43"/></g>
   <g transform="translate(338 203)"><path d="M-12 0L-15 -24H15L12 0Z" fill="#6b4b34"/>${[-50,-25,0,25,50].map(a=>`<path d="M0 -24Q${a*.5} -60 ${a*.9} -${62-Math.abs(a)*.3}" stroke="#3f7d3f" stroke-width="7" fill="none" stroke-linecap="round"/>`).join('')}</g>
@@ -287,12 +289,12 @@ const roomDefs=`<linearGradient id="wl" x1="0" x2="0" y1="0" y2="1"><stop offset
 function roomBg(){
   const X0=-200,X1=760,W=X1-X0;let g='';
   for(let x=X0;x<=X1;x+=20)g+=`<path d="M${x} -40V196"/>`;for(let y=0;y<=196;y+=20)g+=`<path d="M${X0} ${y}H${X1}"/>`;
-  let f='';for(let x=X0;x<=X1;x+=36)f+=`<path d="M${x} 202L${(180+(x-180)*2.4).toFixed(0)} 342"/>`;for(const y of[212,226,246,274,312])f+=`<path d="M${X0} ${y}H${X1}"/>`;
+  let f='';for(let x=X0;x<=X1;x+=36)f+=`<path d="M${x} 202L${(180+(x-180)*7.2).toFixed(0)} 622"/>`;for(const y of[212,226,246,274,312,380,480])f+=`<path d="M${X0} ${y}H${X1}"/>`;
   return`<rect x="${X0}" y="-40" width="${W}" height="242" fill="url(#wl)"/><g stroke="#4d686b" stroke-width=".8" opacity=".75">${g}</g>
   <rect x="${X0}" y="150" width="${W}" height="46" fill="#000" opacity=".14"/><path d="M${X0} 150H${X1}" stroke="#5e7d80" stroke-width="1.5"/>
   <ellipse cx="180" cy="0" rx="320" ry="175" fill="url(#lt)"/>
-  <rect x="${X0}" y="-40" width="${W}" height="52" fill="#0d1114"/><rect x="40" y="6" width="280" height="4" rx="2" fill="#eafaff"/><rect x="40" y="10" width="280" height="10" fill="#eafaff" opacity=".1"/>
-  <rect x="${X0}" y="196" width="${W}" height="6" fill="#161e20"/><rect x="${X0}" y="202" width="${W}" height="140" fill="url(#fg)"/>
+  <rect x="${X0}" y="-360" width="${W}" height="372" fill="#0d1114"/><rect x="40" y="6" width="280" height="4" rx="2" fill="#eafaff"/><rect x="40" y="10" width="280" height="10" fill="#eafaff" opacity=".1"/>
+  <rect x="${X0}" y="196" width="${W}" height="6" fill="#161e20"/><rect x="${X0}" y="202" width="${W}" height="420" fill="url(#fg)"/>
   <g stroke="#000" stroke-opacity=".24">${f}</g>`;
 }
 const urn=x=>`<path d="M${x-15} 108Q${x-23} 112 ${x-19} 130L${x-13} 166Q${x} 178 ${x+15} 166L${x+21} 130Q${x+25} 112 ${x+17} 108Z" fill="#000" opacity=".3" filter="url(#sf)"/>
@@ -347,7 +349,7 @@ function urinal(){
   // 比等級：贏的人賽亞人發光（鐵／銀／金），輸的人三條線
   const duel=u=>{const d=lv0-nlv[u];G.stats[d>0?'win':d<0?'lose':'tie']++;if(d>0){mood(me,{aura:TIER[lv0].c},me);mood(u,'sad',me)}else if(d<0){mood(u,{aura:TIER[nlv[u]].c},me);mood(me,'sad',me)}xp+=d>0?2:d===0?1:-1;return d};
   const verdict=(u,d)=>d>0?`對方是 <b style="color:${TIER[nlv[u]].c}">${lvTxt(nlv[u])}</b>，你的${TIER[lv0].n}贏了，全身發光！（自信 +2）`:d<0?`對方是 <b style="color:${TIER[nlv[u]].c}">${lvTxt(nlv[u])}</b>，對方發光…你輸了（自信 −1）`:`對方也是 ${lvTxt(nlv[u])}，旗鼓相當（自信 +1）`;
-  const B=(k,u,kind,label)=>`<button class="gb" style="margin:0;padding:8px 4px;gap:6px${kind==='b'?';border-color:var(--cyan)':''}" data-${kind}="${u}" data-key="${k}"><span class="key">${k}</span>${label}</button>`;
+  const B=(k,u,kind,label)=>`<button class="gb" style="margin:0;padding:6px 2px;gap:4px;flex-direction:column;min-height:66px;white-space:nowrap${kind==='b'?';border-color:var(--cyan)':''}" data-${kind}="${u}" data-key="${k}"><span class="key">${k}</span>${label}</button>`;
   wp(`<div class="note" id="uMsg">左右都來了人…眼睛看前面，小心被偷看！</div>
     <div class="bar"><i id="uB"></i></div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${B('Q',2,'p','看左')}${B('A',2,'b','擋左')}${B('D',4,'b','擋右')}${B('E',4,'p','看右')}</div>
@@ -360,7 +362,7 @@ function urinal(){
   const calm=u=>{const b=bB(u);if(b)b.classList.remove('hot');if(peeking().length)return;al.classList.remove('on');box.classList.remove('danger')};
   const stamp=(t,ok)=>{stp.textContent=t;stp.className='ustamp'+(ok?' ok':'');void stp.offsetWidth;stp.classList.add('on');setTimeout(()=>stp.classList.remove('on'),2200)};
   const lean=(u,on)=>{const g=$('wp'+u);if(!g)return;g.style.transition='transform .22s ease';g.style.transformBox='fill-box';g.style.transformOrigin='50% 100%';g.style.transform=on?`translate(${toMe(u)*16}px,0) rotate(${toMe(u)*10}deg)`:''};
-  const zoom=u=>{const sv=$('wcSvg');sv.style.transformOrigin=`${(SX(me)+SX(u))/2/360*100}% 75%`;sv.style.transform='scale(1.55)';setTimeout(()=>sv.style.transform='',2600)};
+  const zoom=u=>{const sv=$('wcSvg'),v=sv.viewBox.baseVal;sv.style.transformOrigin=`${((SX(me)+SX(u))/2-v.x)/v.width*100}% ${(150-v.y)/v.height*100}%`;sv.style.transform='scale(1.55)';setTimeout(()=>sv.style.transform='',2600)};
   const exposed=u=>{G.stats.exposed++;lean(u,1);box.classList.remove('flash');void box.offsetWidth;box.classList.add('flash');zoom(u);stamp('被看光了！');setTimeout(()=>lean(u,0),2600)};
   // 主角擋的姿勢：一邊或兩邊同時
   const guard={};
@@ -435,10 +437,10 @@ const eio=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
 const clamp01=p=>Math.max(0,Math.min(1,p));
 const seg=(p,a,b)=>clamp01((p-a)/(b-a));
 // 鏡頭框 a→b；畫面比鏡頭窄（手機直式）時，以 fx 為中心跟拍，不超出鏡頭框
-function vb(a,b,p,fx=180){
+function vb(a,b,p,fx=180,minW=0){
   let [x,y,w,h]=a.map((v,i)=>lerp(v,b[i],eio(p)));
   const r=$('wcSvg').getBoundingClientRect(),A=r.width/Math.max(1,r.height);
-  if(w/h>A){const w2=h*A;x=Math.max(x,Math.min(x+w-w2,fx-w2/2));w=w2}
+  if(w/h>A){let w2=Math.min(w,Math.max(h*A,minW,w*.58));const h2=w2/A;y+=(h-h2)/2;h=h2;x=Math.max(x,Math.min(x+w-w2,fx-w2/2));w=w2}
   $('wcSvg').setAttribute('viewBox',[x,y,w,h].map(v=>v.toFixed(2)).join(' '));
 }
 let ANIM=0;
@@ -450,11 +452,11 @@ function cine(on,full){
 function runShots(list,loop){
   const id=++ANIM;
   return new Promise(res=>{
-    let i=0,t0=performance.now();list[0].setup();
+    let i=0,t0=performance.now();animOn=true;list[0].setup();
     const f=now=>{
-      if(ANIM!==id)return res(false);
+      if(ANIM!==id){animOn=false;return res(false)}
       let p=(now-t0)/(list[i].dur*1000);
-      if(p>=1){i++;if(i>=list.length){if(!loop)return res(true);i=0}t0=now;list[i].setup();p=0}
+      if(p>=1){i++;if(i>=list.length){if(!loop){animOn=false;return res(true)}i=0}t0=now;list[i].setup();p=0}
       if(list[i].tick)list[i].tick(clamp01(p));
       requestAnimationFrame(f);
     };
@@ -462,6 +464,7 @@ function runShots(list,loop){
   });
 }
 const stopShots=()=>{ANIM++};
+let animOn=false;const ANIM_ON=()=>animOn;
 
 /* 主角正面半身（原創銀髮角色）：ex='calm' 平常、'urge' 尿急皺眉、'relief' 放鬆 */
 function heroFront(ex,x,y,k,tilt=0,eye=0){
@@ -516,11 +519,11 @@ function heroFront(ex,x,y,k,tilt=0,eye=0){
 const BOKEH=Array.from({length:16},()=>[Math.random()*360,Math.random()*200,8+Math.random()*22,pick(['#ffd28a','#ffe9c4','#9fd6ff','#ffb27a']),.15+Math.random()*.3]);
 const sceneOut=()=>`<defs><linearGradient id="og" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4a4650"/><stop offset="1" stop-color="#26252b"/></linearGradient>
   <filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter></defs>
-  <rect width="360" height="260" fill="url(#og)"/><g filter="url(#bl)">${BOKEH.map(b=>`<circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="${b[2].toFixed(1)}" fill="${b[3]}" opacity="${b[4].toFixed(2)}"/>`).join('')}</g>`;
+  <rect x="-200" y="-200" width="760" height="660" fill="url(#og)"/><g filter="url(#bl)">${BOKEH.map(b=>`<circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="${b[2].toFixed(1)}" fill="${b[3]}" opacity="${b[4].toFixed(2)}"/>`).join('')}</g>`;
 /* 場景：從小便斗正面看主角（背後是廁所另一面牆） */
 const sceneFront=()=>`<defs><linearGradient id="fw" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2c3d40"/><stop offset="1" stop-color="#1b2628"/></linearGradient>
   <filter id="bl2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter></defs>
-  <rect width="360" height="260" fill="url(#fw)"/><g filter="url(#bl2)"><g stroke="#3a5154" stroke-width="1">${Array.from({length:13},(_,i)=>`<path d="M${i*30} 0V260"/>`).join('')}${Array.from({length:9},(_,i)=>`<path d="M0 ${i*30}H360"/>`).join('')}</g>
+  <rect x="-200" y="-200" width="760" height="660" fill="url(#fw)"/><g filter="url(#bl2)"><g stroke="#3a5154" stroke-width="1">${Array.from({length:27},(_,i)=>`<path d="M${i*30-210} -200V460"/>`).join('')}${Array.from({length:22},(_,i)=>`<path d="M-200 ${i*30-210}H560"/>`).join('')}</g>
   <rect x="60" y="6" width="240" height="5" rx="2" fill="#dff6ff"/><rect x="250" y="70" width="70" height="150" fill="#16201f" stroke="#55626a" stroke-width="4"/><rect x="262" y="40" width="46" height="20" rx="4" fill="#2f6fd6"/></g>`;
 const urinalRim=`<rect x="112" y="232" width="136" height="44" rx="20" fill="#e9eef1" stroke="#9aa5ad" stroke-width="2"/><rect x="128" y="240" width="104" height="10" rx="5" fill="#c8dbe6"/>
   <rect x="24" y="120" width="30" height="160" rx="6" fill="#cfd7db" opacity=".9"/><rect x="306" y="120" width="30" height="160" rx="6" fill="#cfd7db" opacity=".9"/>`;
@@ -629,9 +632,9 @@ function sinkUnit(refl=''){
 }
 /* 標題頁：主角在小便斗的多視角輪播（每 4 秒切一鏡） */
 function titleShots(){
-  CROWD={};cine(true);
+  CROWD={};cine(true,true);
   const wide={dur:4,setup(){wcDraw([1,5],3)},tick:p=>vb([0,10,360,250],[40,40,280,195],p)};
-  const front={dur:4,setup(){},tick:p=>{$('wcSvg').innerHTML=sceneFront()+heroFront('relief',180,150,1.25,Math.sin(p*Math.PI*3)*2.5)+urinalRim;vb([20,15,320,234],[70,50,220,160],p)}};
+  const front={dur:4,setup(){},tick:p=>{$('wcSvg').innerHTML=sceneFront()+heroFront('relief',180,150,1.25,Math.sin(p*Math.PI*3)*2.5)+urinalRim;vb([20,15,320,234],[70,50,220,160],p,180,120)}};
   const back={dur:4,setup(){wcDraw([2,4],3);setTimeout(()=>turn(3,.45,3,500),1500);setTimeout(()=>turn(3,0,3,500),2700)},tick:p=>vb([105,70,150,140],[125,85,110,103],p)};
   const pan={dur:4,setup(){wcDraw([1,4],3)},tick:p=>vb([0,90,160,120],[110,80,140,105],p,lerp(80,180,eio(p)))};
   runShots([wide,front,back,pan],true);
@@ -647,7 +650,7 @@ async function intro(){
   const s1={dur:SHOT1,setup(){},tick:p=>{
     const ex=p<.22?'calm':'urge',sh=p>.22?(Math.random()-.5)*2.4*p:0;
     sv.innerHTML=sceneOut()+heroFront(ex,180+sh,128,1.3,ex==='urge'?Math.sin(p*40)*1.2:0);
-    vb([60,40,240,180],[92,58,176,132],p)}};
+    vb([60,40,240,180],[92,58,176,132],p,180,100)}};
   const s2={dur:SHOT2,setup(){sv.innerHTML=wcEnter()},tick:p=>{
     const g=$('wcMe');if(!g)return;
     // 0~.12 看左、.12~.24 看右、.24~.34 再看左發現男廁、.34~1 衝進去
@@ -676,8 +679,8 @@ async function intro(){
   // 四：從小便斗後方的牆往主角正面拍：正要解放
   const s4={dur:SHOT4,setup(){},tick:p=>{const rel=p>.62,r=seg(p,.62,1);
     sv.innerHTML=sceneFront()+heroFront(rel?'relief':'urge',180+(rel?0:(Math.random()-.5)*1.6),150,1.25,rel?Math.sin(p*12)*1.5:Math.sin(p*50))+urinalRim
-      +(rel?`<text x="226" y="${(96-r*12).toFixed(1)}" font-size="20" font-weight="900" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" opacity="${(1-seg(p,.88,1)).toFixed(2)}">呼～</text>`:'');
-    vb([30,24,300,218],[66,46,228,166],p)}};
+      +(rel?`<text x="200" y="${(80-r*12).toFixed(1)}" text-anchor="middle" font-size="20" font-weight="900" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" opacity="${(1-seg(p,.88,1)).toFixed(2)}">呼～</text>`:'');
+    vb([30,24,300,218],[66,46,228,166],p,180,120)}};
   // 五：鏡頭拉回主角背後，兩個陌生人走過來，站左右兩側
   const s5={dur:SHOT5,setup(){wcDraw([],ME_U);sv.insertAdjacentHTML('beforeend','<g id="wcWalk"></g>')},tick:p=>{
     const w=$('wcWalk');if(!w)return;const r=seg(p,.2,.9),e=1-Math.pow(1-r,2),bob=d=>Math.abs(Math.sin(r*Math.PI*7+d))*3*(1-r);
@@ -686,23 +689,25 @@ async function intro(){
   // 六：拉大張力，左右近拍：主角皺眉瞄左 → 左邊奸笑 → 主角瞄右 → 右邊奸笑
   const hero6=d=>({dur:.75,setup(){},tick:p=>{const e=d*eio(seg(p,.1,.45));
     sv.innerHTML=sceneFront()+heroFront('wary',180+(Math.random()-.5)*1.2,140,1.3,e*3,e)+tension(p,'#2a0010');
-    vb([62,44,236,170],[92,66,176,127],p)}});
+    vb([62,44,236,170],[92,66,176,127],p,180,100)}});
   const str6=(u,d)=>({dur:1,setup(){},tick:p=>{const sm=p>.28;
     sv.innerHTML=sceneSide(d)+`<g transform="rotate(${d*-5} 180 130)">${strangerFront(CROWD[u],sm?'smirk':'neutral',180,142,1.3,-d)}</g>`
-      +(sm?`<text x="${180+d*50}" y="${(98-seg(p,.28,1)*8).toFixed(1)}" text-anchor="middle" font-size="18" font-weight="900" fill="#e8c6ff" stroke="#1a0626" stroke-width="3.5" paint-order="stroke">嘿嘿…</text>`:'')+tension(p,'#24003a');
-    vb([56,40,248,180],[96,70,168,122],p)}});
+      +(sm?`<text x="${180+d*22}" y="${(92-seg(p,.28,1)*8).toFixed(1)}" text-anchor="middle" font-size="18" font-weight="900" fill="#e8c6ff" stroke="#1a0626" stroke-width="3.5" paint-order="stroke">嘿嘿…</text>`:'')+tension(p,'#24003a');
+    vb([56,40,248,180],[96,70,168,122],p,180,105)}});
   const list=[s1,s2,s3,s4,s5,hero6(-1),str6(2,-1),hero6(1),str6(4,1)];if(window.__d)window.__d.shots=list;
   await runShots(list,false);
   cine(false);
 }
 
+const fitGame=()=>vb([0,0,360,256],[0,0,360,256],1,180,200);
+addEventListener('resize',()=>{if($('vToilet').classList.contains('on')&&!ANIM_ON())fitGame()});
 const wp=h=>{$('wcPanel').innerHTML=`<h3>廁所</h3>`+h};
 async function toilet(){
   // 陌生人：服裝隨機；臉型十種隨機、左右不重複
   const fs=[...FACES.keys()].sort(()=>Math.random()-.5);
   CROWD={2:{...rndPerson(),face:fs[0]},4:{...rndPerson(),face:fs[1]}};
   await intro();
-  show('vToilet');wcDraw(NBS,ME_U);
+  show('vToilet');wcDraw(NBS,ME_U);fitGame();
   return urinal();
 }
 
@@ -725,6 +730,8 @@ $('bHelp').onclick=()=>show('vHelp');
 let playing=false;
 async function play(){
   if(playing)return;playing=true;stopShots();
+  // 手機：進廁所時切全螢幕、鎖直式（不支援的瀏覽器略過）
+  try{const d=document.documentElement;if(matchMedia('(pointer:coarse)').matches&&!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('portrait').catch(()=>{})).catch(()=>{})}catch(e){}
   G={stats:{peek:0,block:0,win:0,lose:0,tie:0,exposed:0},xp:0,lv0:lvNow()};
   try{await toilet()}finally{playing=false}
   end();
