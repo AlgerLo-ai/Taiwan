@@ -990,7 +990,7 @@ function halt(){if(!G)return;G.busy=false;G.run++;R.vt=0;$('cbar').hidden=true;$
 function check(){if(G.fuel<=0)return'fuel';if(G.pee>=100)return'pee';return null}
 const FAIL={fuel:'油用完了，牽車走到天亮…',pee:'忍不住了…褲子濕了。',queue:'排隊排到尿出來…'};
 const GLBL={fuel:v=>`油量只剩 ${Math.round(100-v)}%`,pee:v=>`膀胱要炸了（${Math.round(v)}%）`};
-const stopCards=()=>[{t:'加油站',key:'G',s:'加油・上廁所',fn:()=>stop('gas')}];
+const stopCards=()=>[{t:'加油',key:'F',s:'加滿｜+15 分鐘',off:G.done.fuel,fn:()=>act('fuel')},{t:'上廁所',key:'P',s:'我要尿尿清空｜+15 分鐘',off:G.done.pee,fn:()=>act('pee')}];
 function warnAsk(g){
   mapShow(true);const v=gval(g),L=leg(G.seq[G.idx+1]);
   $('cap').textContent=place();
@@ -1008,13 +1008,12 @@ function rescueOffer(fail){
     {t:'山區救援',key:'R',cls:'cy',s:'測試版免費｜油加滿、我要尿尿清空｜本局不上榜',fn:()=>{G.rescue=true;G.fuel=G.bike.tank;G.pee=0;hud();drive()}},
     {t:'放棄',key:'X',cls:'red',s:'結束這次環島',fn:()=>end(false,fail)}],1);
 }
-function stop(type){
-  if(G.type!==type)G.done={};G.type=type;mapShow(true);
+function stop(){
+  if(G.done.fuel&&G.done.pee)return drive();
+  mapShow(true);
   const nxN=G.seq[G.idx+1],nx=leg(nxN),rem=nx.km*(1-G.lp),need=rem/G.bike.kmpl;
-  $('cap').textContent=`${place()} · 加油站`;
-  const items=[{t:'出發',key:'SPACE',pri:1,fn:drive}];
-  const act1=(k,key,t,s)=>items.push({t,key,s,off:G.done[k],fn:()=>act(k)});
-  act1('fuel','F','加油','加滿｜+15 分鐘');act1('pee','P','上廁所','我要尿尿清空｜+15 分鐘');
+  $('cap').textContent=place();
+  const items=[...stopCards(),{t:'出發',key:'SPACE',pri:1,fn:drive}];
   options(`往 ${esc(nm(nxN))} 還有 ${Math.ceil(rem)} km · 約需 ${need.toFixed(1)}L 油${nx.mtn?' · <span style="color:var(--cyan)">山路無補給</span>':''}<br>${statLine()}`,items);
 }
 async function act(a){
@@ -1028,7 +1027,7 @@ async function act(a){
     G.busy=false;const ok=await toilet();if(!ok)return end(false,'queue');G.busy=true;
     G.pee=0;G.min+=15;G.stats.pee++;show('vGame');
   }
-  hud();G.busy=false;stop(G.type,false);
+  hud();G.busy=false;stop();
 }
 
 /* ===== 廁所小遊戲 ===== */
@@ -1152,7 +1151,7 @@ function turn(u,dir,me,ms=260){
   requestAnimationFrame(f);
 }
 /* 表情／氣場：m='sad' 低落，{aura:顏色} 賽亞人發光 */
-function mood(u,m,me,ms=2400){MOOD[u]=m;paint(u,me);const id=(MOOD['_'+u]||0)+1;MOOD['_'+u]=id;setTimeout(()=>{if(MOOD['_'+u]===id){delete MOOD[u];paint(u,me)}},ms)}
+function mood(u,m,me,ms=0){MOOD[u]=m;paint(u,me);const id=(MOOD['_'+u]||0)+1;MOOD['_'+u]=id;if(ms)setTimeout(()=>{if(MOOD['_'+u]===id){delete MOOD[u];paint(u,me)}},ms)}
 /* 頭上的對話泡泡：u=小便斗編號 */
 function fx(map){
   $('wcFx').innerHTML=Object.entries(map).map(([u,[t,c]])=>{const x=SX(+u);
@@ -1168,9 +1167,10 @@ const lvNow=()=>{const s=store.get('hdk_tsel',-1);return s>=0?s:lvOf(store.get('
 const rndTier=()=>{const r=Math.random();return r<.45?0:r<.8?1:2};
 function addXp(n){store.set('hdk_xp',Math.max(0,store.get('hdk_xp',0)+n))}
 function urinal(people,me){
-  const nbs=[me-1,me+1].filter(x=>people.includes(x)),DUR=7000,WIN=1000;
+  const nbs=[me-1,me+1].filter(x=>people.includes(x)),DUR=21000,WIN=1000;
   const lv0=lvNow(),nlv={},ev={},peeked={};let xp=0;
-  nbs.forEach(u=>{nlv[u]=rndTier();if(Math.random()<.7)ev[u]={at:1000+Math.random()*(DUR-2800),st:'idle'}});
+  nbs.forEach(u=>{nlv[u]=rndTier();ev[u]={at:1200+Math.random()*3500,st:'idle',n:0}});
+  const next=(u,t)=>{const e=ev[u];e.n++;const at=t+3500+Math.random()*4000;if(e.n<4&&at<DUR-2200){e.at=at;e.st='idle'}};
   const side=u=>u<me?'左邊':'右邊';
   for(const k in LOOK)delete LOOK[k];for(const k in MOOD)delete MOOD[k];
   // 比等級：贏的人賽亞人發光，輸的人低落
@@ -1188,11 +1188,11 @@ function urinal(people,me){
   const box=$('wcBox'),al=$('uAlert'),stp=$('uStamp'),bk=$('uBlk');
   const alarm=u=>{al.innerHTML=`👀 ${side(u)}在偷看！1 秒內擋住<i></i>`;al.classList.add('on');box.classList.add('danger');bk.classList.add('hot');try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}};
   const calm=()=>{if(nbs.some(u=>ev[u]&&ev[u].st==='peek'))return;al.classList.remove('on');box.classList.remove('danger');bk.classList.remove('hot')};
-  const stamp=(t,ok)=>{stp.textContent=t;stp.className='ustamp'+(ok?' ok':'');void stp.offsetWidth;stp.classList.add('on');setTimeout(()=>stp.classList.remove('on'),1100)};
+  const stamp=(t,ok)=>{stp.textContent=t;stp.className='ustamp'+(ok?' ok':'');void stp.offsetWidth;stp.classList.add('on');setTimeout(()=>stp.classList.remove('on'),2200)};
   const lean=(u,on)=>{const g=$('wp'+u);if(!g)return;g.style.transition='transform .22s ease';g.style.transformBox='fill-box';g.style.transformOrigin='50% 100%';g.style.transform=on?`translate(${toMe(u)*16}px,0) rotate(${toMe(u)*10}deg)`:''};
   const exposed=u=>{lean(u,1);box.classList.remove('flash');void box.offsetWidth;box.classList.add('flash');
     const sv=$('wcSvg');sv.style.transformOrigin=`${(SX(me)+SX(u))/2/360*100}% 75%`;sv.style.transform='scale(1.55)';stamp('被看光了！');
-    setTimeout(()=>{lean(u,0);sv.style.transform=''},1150)};
+    setTimeout(()=>{lean(u,0);sv.style.transform=''},2600)};
   $('wcSvg').onpointerdown=e=>{if(nbs.some(u=>ev[u]&&ev[u].st==='peek')){e.preventDefault();bk.click()}};
   const clr=(u,ms=1200)=>setTimeout(()=>{delete bub[u];redraw()},ms);
   return new Promise(res=>{
@@ -1200,28 +1200,28 @@ function urinal(people,me){
     $('uBlk').onclick=()=>{
       const t=performance.now()-t0;if(t<cool)return;cool=t+500;
       const u=nbs.find(u=>ev[u]&&ev[u].st==='peek');
-      if(u){const rt=(t-ev[u].t)/1000;ev[u].st='done';calm();xp+=1;look(u,0);look(me,toU(u),700);G.stats.block++;bub[u]=['🛡','#7fe3ff'];bub[me]=['擋！','#7fe3ff'];redraw();clr(u);clr(me);stamp(`擋住！${rt.toFixed(2)}s`,1);msg(`🛡 ${rt.toFixed(2)} 秒擋住 ${u} 號的視線！自信 +1`)}
+      if(u){const rt=(t-ev[u].t)/1000;ev[u].st='done';next(u,t);calm();xp+=1;look(u,0);look(me,toU(u),700);G.stats.block++;bub[u]=['🛡','#7fe3ff'];bub[me]=['擋！','#7fe3ff'];redraw();clr(u);clr(me);stamp(`擋住！${rt.toFixed(2)}s`,1);msg(`🛡 ${rt.toFixed(2)} 秒擋住 ${u} 號的視線！自信 +1`)}
       else{bub[me]=['…','#ccc'];redraw();clr(me,500);msg('（對著空氣擋了一下）')}
     };
     $('wcPanel').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{
       const u=+b.dataset.p;if(peeked[u])return;peeked[u]=1;b.disabled=true;G.stats.peek++;
-      const e=ev[u];look(me,toU(u),1500);
-      if(e&&e.st==='peek'){e.st='done';xp-=1;look(u,toMe(u),1500);G.min+=5;bub[u]=['😳','#ff9f9f'];bub[me]=['😳','#ff9f9f'];redraw();clr(u);clr(me);
+      const e=ev[u];look(me,toU(u),3000);
+      if(e&&e.st==='peek'){e.st='done';next(u,performance.now()-t0);calm();xp-=1;look(u,toMe(u),3000);G.min+=5;bub[u]=['😳','#ff9f9f'];bub[me]=['😳','#ff9f9f'];redraw();clr(u,3500);clr(me,3500);
         return msg(`四目相交…和 ${u} 號同時偷看，超尷尬（自信 −1，+5 分鐘）`,1)}
-      if(Math.random()<.3){if(e)e.st='done';xp-=1;setTimeout(()=>look(u,toMe(u),1300),250);G.min+=5;bub[u]=['💢','#ff9f9f'];bub[me]=['😅','#ffd23f'];redraw();clr(u,1600);clr(me,1600);
+      if(Math.random()<.3){xp-=1;setTimeout(()=>look(u,toMe(u),2800),250);G.min+=5;bub[u]=['💢','#ff9f9f'];bub[me]=['😅','#ffd23f'];redraw();clr(u,3500);clr(me,3500);
         return msg(`被 ${u} 號抓包！對方瞪你一眼（自信 −1，+5 分鐘）`,1)}
-      const d=duel(u);xp+=d>0?2:d===0?1:-1;bub[me]=['👀','#ffd23f'];bub[u]=[TIER[nlv[u]].s,TIER[nlv[u]].c];redraw();clr(u,2200);clr(me,1800);
+      const d=duel(u);xp+=d>0?2:d===0?1:-1;bub[me]=['👀','#ffd23f'];redraw();clr(me,2500);
       msg(`偷看成功：${u} 號是 <b style="color:${TIER[nlv[u]].c}">${lvTxt(nlv[u])}</b>。${d>0?'你贏了，全身發光！自信 +2':d===0?'平手，自信 +1':'輸了…對方發光了，自信 −1'}`,d<0);
     });
     const f=now=>{
       if(fin)return;const t=now-t0;$('uB').style.width=Math.min(100,t/DUR*100)+'%';
       for(const u of nbs){const e=ev[u];if(!e)continue;
         if(e.st==='idle'&&t>=e.at){e.st='peek';e.t=t;turn(u,toMe(u),me,120);bub[u]=['👀','#ffd23f'];redraw();alarm(u);msg(`⚠ ${u} 號在偷看你！1 秒內按「擋住」（或點畫面）`,1)}
-        else if(e.st==='peek'&&t-e.t>WIN){e.st='done';calm();exposed(u);const d=duel(u);setTimeout(()=>turn(u,0,me,380),1200);xp+=d>0?2:d===0?1:-1;
-          bub[u]=[d>0?'😞':d<0?'😤':'😐','#fff'];redraw();clr(u,1800);
+        else if(e.st==='peek'&&t-e.t>WIN){e.st='done';next(u,t);calm();exposed(u);const d=duel(u);setTimeout(()=>turn(u,0,me,380),2600);xp+=d>0?2:d===0?1:-1;
+          bub[u]=[d>0?'😞':d<0?'😤':'😐','#fff'];redraw();clr(u,3500);
           msg(d>0?`${u} 號偷看後默默低下頭…你的${TIER[lv0].n}發光了！（自信 +2）`:d<0?`${u} 號是${TIER[nlv[u]].n}，整個人發光…你輸了（自信 −1）`:`${u} 號看了一眼，旗鼓相當（自信 +1）`,d<0)}}
       if(t<DUR+400)return requestAnimationFrame(f);
-      fin=true;fx({});al.classList.remove('on');box.classList.remove('danger');bk.classList.remove('hot');$('wcSvg').onpointerdown=null;addXp(xp);const lv1=lvNow();if(lv1>lv0){mood(me,{aura:TIER[lv1].c},me,1600)}
+      fin=true;fx({});al.classList.remove('on');box.classList.remove('danger');bk.classList.remove('hot');$('wcSvg').onpointerdown=null;addXp(xp);const lv1=lvNow();if(lv1>lv0){mood(me,{aura:TIER[lv1].c},me)}
       msg(`尿完了。這次自信 ${xp>=0?'+':''}${xp}${lv1>lv0?` · <b style="color:var(--amber)">升級！${lvTxt(lv1)}</b>`:lv1<lv0?` · 降級：${lvTxt(lv1)}`:''}`,lv1<lv0);
       $('wcPanel').querySelectorAll('button').forEach(b=>b.disabled=true);
       setTimeout(()=>res(true),1600);
