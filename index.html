@@ -51,7 +51,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .brand{position:absolute;left:max(20px,env(safe-area-inset-left));top:calc(env(safe-area-inset-top) + 18px);z-index:1}
 .brand h1{margin:0;font-size:clamp(44px,19cqw,80px);font-weight:900;letter-spacing:.08em;line-height:1;color:#fff;text-shadow:0 3px 18px rgba(0,0,0,.7),0 0 30px rgba(255,194,26,.35)}
 .brand p{margin:6px 0 0;font-size:13px;font-weight:700;letter-spacing:.2em;color:#fff;text-shadow:0 1px 6px #000}
-.tr{position:absolute;right:16px;top:calc(env(safe-area-inset-top) + 18px)}
+.tr{position:absolute;right:16px;top:calc(env(safe-area-inset-top) + 18px);display:flex;gap:8px}
 .tsheet{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));z-index:3;transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:14px;border-radius:18px;background:rgba(10,12,14,.78);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .tsheet h3{margin:2px 2px 8px;font-size:13px;letter-spacing:.14em;color:var(--amber)}
 .stats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
@@ -109,7 +109,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 <!-- 標題 -->
 <div class="layer view on" id="vTitle">
   <div class="brand"><h1>比大小</h1><p>男廁小便斗 · 雞雞等級對決</p></div>
-  <div class="tr"><button class="circ" id="bHelp" aria-label="玩法" data-key="H"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg></button></div>
+  <div class="tr"><button class="circ" id="bMute" aria-label="音效開關"></button><button class="circ" id="bHelp" aria-label="玩法" data-key="H"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg></button></div>
   <div class="tsheet">
     <div class="stats" id="tStats"></div>
     <h3>雞雞等級 <span class="tag">測試版：自由選</span></h3>
@@ -125,6 +125,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   <p>對方 👀 偷看你時，<b style="color:var(--amber)">1 秒內</b>按那一邊的「擋」（A／D，或點畫面那一側）；<b style="color:var(--amber)">兩邊同時偷看</b>就 A＋D 一起按（手機兩指一起點），兩邊都擋住。沒擋到就被看光，直接比等級。</p>
   <p>你也能偷看（Q／E），但對方有 <b>70%</b> 會擋下來；看到了就比等級。</p>
   <p>每一邊比完等級，那一側就結束、按鈕變灰。贏的人冒出賽亞人氣場（鐵／銀／金），輸的人頭上三條線。</p>
+  <p>右上角喇叭可開關音效（鍵盤 M）。</p>
   <p>自信累積會升級：<b style="color:#9aa1aa">鐵雞雞</b> → <b style="color:#dfe7f0">銀雞雞</b>（8）→ <b style="color:#ffc928">黃金雞雞</b>（24）。</p>
   <button class="gb" data-back data-key="ENTER">知道了</button>
 </div></div></div>
@@ -146,6 +147,64 @@ const $=id=>document.getElementById(id);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const rnd=n=>Math.floor(Math.random()*n);const pick=a=>a[rnd(a.length)];
 const lerp=(a,b,t)=>a+(b-a)*t;
+
+/* ===== 音效：全部用 Web Audio 即時合成（不用下載音檔） ===== */
+const SFX=(()=>{
+  const AC=window.AudioContext||window.webkitAudioContext;let ac=null,out=null,sc=null,nb=null,pee=null,drone=null,muted=store.get('bdx_mute',false);
+  const newSc=()=>{sc=ac.createGain();sc.connect(out)};
+  const init=()=>{if(!AC)return;try{if(!ac){ac=new AC();out=ac.createGain();out.gain.value=muted?0:.8;const cp=ac.createDynamicsCompressor();out.connect(cp);cp.connect(ac.destination);
+      nb=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;newSc()}
+    if(ac.state!=='running')ac.resume()}catch(e){}};
+  const env=(g,t,v,att,dur)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+dur)};
+  const B=b=>b==='sc'?sc:out;
+  function tone(f,dur,o={}){if(!ac)return;const{type='sine',vol=.25,at=0,f2,att=.006,bus}=o,t=ac.currentTime+at,os=ac.createOscillator(),g=ac.createGain();
+    os.type=type;os.frequency.setValueAtTime(f,t);if(f2)os.frequency.exponentialRampToValueAtTime(f2,t+dur);env(g,t,vol,att,dur);os.connect(g);g.connect(B(bus));os.start(t);os.stop(t+dur+.05)}
+  function noise(dur,o={}){if(!ac)return;const{vol=.25,at=0,type='bandpass',f=1000,f2,q=1,att=.004,bus}=o,t=ac.currentTime+at,s=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();
+    s.buffer=nb;s.loop=true;fl.type=type;fl.frequency.setValueAtTime(f,t);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t+dur);fl.Q.value=q;env(g,t,vol,att,dur);s.connect(fl);fl.connect(g);g.connect(B(bus));s.start(t,Math.random());s.stop(t+dur+.05)}
+  const fade=(g,s=.35)=>{const t=ac.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+s)};
+  const S={init,tone,noise,
+    click:()=>tone(1200,.05,{type:'square',vol:.04,f2:900}),
+    // 開場
+    heart:(at=0)=>{tone(70,.16,{vol:.8,f2:40,at,bus:'sc'});tone(62,.16,{vol:.6,f2:36,at:at+.2,bus:'sc'})},
+    step:(at=0,v=.35)=>{noise(.07,{type:'lowpass',f:520,vol:v,at,bus:'sc'});tone(95,.06,{vol:v*.7,f2:50,at,bus:'sc'})},
+    whoosh:(at=0,d=.45)=>noise(d,{f:300,f2:2600,q:.8,vol:.2,att:d*.4,at,bus:'sc'}),
+    ding:(at=0)=>{tone(1320,.25,{type:'triangle',vol:.22,at,bus:'sc'});tone(1760,.3,{type:'triangle',vol:.18,at:at+.08,bus:'sc'})},
+    zip:(at=0)=>{for(let i=0;i<16;i++)noise(.012,{f:2500+i*150,q:3,vol:.3,at:at+i*.014,bus:'sc'})},
+    sigh:(at=0)=>noise(.9,{f:900,f2:350,q:2,vol:.18,att:.2,at,bus:'sc'}),
+    hehe:(at=0)=>{for(const k of[0,.17]){tone(200,.11,{type:'sawtooth',vol:.12,f2:150,at:at+k,bus:'sc'});noise(.1,{f:1400,q:2,vol:.14,at:at+k,bus:'sc'})}},
+    sting:(at=0)=>{tone(110,1,{type:'sawtooth',vol:.16,f2:98,att:.02,at,bus:'sc'});tone(116.5,1,{type:'sawtooth',vol:.12,f2:103,att:.02,at,bus:'sc'})},
+    // 遊戲
+    alarm:(n=2)=>{for(let i=0;i<n;i++)tone(1046,.09,{type:'square',vol:.1,at:i*.12})},
+    block:()=>{noise(.15,{type:'highpass',f:2500,vol:.25});tone(1568,.3,{type:'triangle',vol:.2});tone(2093,.25,{type:'triangle',vol:.1,at:.02})},
+    dbl:()=>{S.block();[1568,1976,2349,3136].forEach((f,i)=>tone(f,.45,{type:'triangle',vol:.12,at:.08+i*.05}))},
+    whiff:()=>noise(.18,{f:600,f2:1400,vol:.08,att:.05}),
+    flash:()=>{noise(.2,{type:'highpass',f:3000,vol:.35});tone(90,.55,{vol:.7,f2:35})},
+    shutter:()=>{noise(.03,{type:'highpass',f:2000,vol:.3});noise(.04,{type:'highpass',f:1500,vol:.25,at:.07})},
+    thud:()=>{tone(160,.18,{vol:.45,f2:70});noise(.06,{type:'lowpass',f:700,vol:.25})},
+    power:()=>{tone(180,.8,{type:'sawtooth',vol:.12,f2:900,att:.05});noise(.9,{f:500,f2:4000,vol:.12,att:.2});[0,.12,.24].forEach((a,i)=>tone(1760+i*440,.25,{type:'triangle',vol:.08,at:.5+a}))},
+    sad:()=>[[294,277],[277,262],[262,247],[247,208]].forEach(([a,b],i)=>tone(a,i<3?.32:.9,{type:'sawtooth',vol:.1,f2:b,at:i*.34})),
+    tie:()=>{tone(523,.18,{type:'triangle',vol:.15});tone(523,.25,{type:'triangle',vol:.15,at:.2})},
+    lvup:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.3,{type:'square',vol:.07,at:i*.09})),
+    win:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.35,{type:'triangle',vol:.14,at:i*.08})),
+    // 尿尿水聲（持續）
+    pee(on){if(!ac)return;if(on&&!pee){const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),l=ac.createOscillator(),lg=ac.createGain();
+        s.buffer=nb;s.loop=true;f.type='bandpass';f.frequency.value=2300;f.Q.value=.8;l.frequency.value=6;lg.gain.value=500;l.connect(lg);lg.connect(f.frequency);
+        g.gain.setValueAtTime(0,ac.currentTime);g.gain.linearRampToValueAtTime(.07,ac.currentTime+.35);s.connect(f);f.connect(g);g.connect(out);s.start();l.start();pee={s,g,l}}
+      else if(!on&&pee){const{s,g,l}=pee;fade(g,.4);s.stop(ac.currentTime+.45);l.stop(ac.currentTime+.45);pee=null}},
+    // 緊張低鳴
+    drone(on){if(!ac)return;if(on&&!drone){const g=ac.createGain(),f=ac.createBiquadFilter(),o=[55,58.3].map(hz=>{const x=ac.createOscillator();x.type='sawtooth';x.frequency.value=hz;x.connect(f);x.start();return x});
+        f.type='lowpass';f.frequency.value=320;g.gain.setValueAtTime(0,ac.currentTime);g.gain.linearRampToValueAtTime(.13,ac.currentTime+.3);f.connect(g);g.connect(sc);drone={g,o}}
+      else if(!on&&drone){fade(drone.g,.3);drone.o.forEach(x=>x.stop(ac.currentTime+.35));drone=null}},
+    // 跳過動畫：把開場排好的音效全部收掉
+    cut(){if(!ac)return;S.drone(false);const old=sc;fade(old,.12);setTimeout(()=>old.disconnect(),300);newSc()},
+    get muted(){return muted},
+    toggle(){muted=!muted;store.set('bdx_mute',muted);init();if(out)out.gain.value=muted?0:.8;return muted},
+  };
+  addEventListener('pointerdown',init,true);addEventListener('keydown',init,true);
+  document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+  document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('button'))S.click()},true);
+  return S;
+})();
 function show(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id))}
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=title);
 
@@ -348,7 +407,7 @@ function urinal(){
   const toMe=u=>Math.sign(me-u),toU=u=>Math.sign(u-me);
   const look=(u,dir,back)=>{turn(u,dir,me);if(back)setTimeout(()=>turn(u,0,me,380),back)};
   // 比等級：贏的人賽亞人發光（鐵／銀／金），輸的人三條線
-  const duel=u=>{const d=lv0-nlv[u];G.stats[d>0?'win':d<0?'lose':'tie']++;if(d>0){mood(me,{aura:TIER[lv0].c},me);mood(u,'sad',me)}else if(d<0){mood(u,{aura:TIER[nlv[u]].c},me);mood(me,'sad',me)}xp+=d>0?2:d===0?1:-1;return d};
+  const duel=u=>{const d=lv0-nlv[u];setTimeout(()=>d>0?SFX.power():d<0?SFX.sad():SFX.tie(),350);G.stats[d>0?'win':d<0?'lose':'tie']++;if(d>0){mood(me,{aura:TIER[lv0].c},me);mood(u,'sad',me)}else if(d<0){mood(u,{aura:TIER[nlv[u]].c},me);mood(me,'sad',me)}xp+=d>0?2:d===0?1:-1;return d};
   const verdict=(u,d)=>d>0?`對方是 <b style="color:${TIER[nlv[u]].c}">${lvTxt(nlv[u])}</b>，你的${TIER[lv0].n}贏了，全身發光！（自信 +2）`:d<0?`對方是 <b style="color:${TIER[nlv[u]].c}">${lvTxt(nlv[u])}</b>，對方發光…你輸了（自信 −1）`:`對方也是 ${lvTxt(nlv[u])}，旗鼓相當（自信 +1）`;
   const B=(k,u,kind,label)=>`<button class="gb" style="margin:0;padding:6px 2px;gap:4px;flex-direction:column;min-height:66px;white-space:nowrap${kind==='b'?';border-color:var(--cyan)':''}" data-${kind}="${u}" data-key="${k}"><span class="key">${k}</span>${label}</button>`;
   wp(`<div class="note" id="uMsg">左右都來了人…眼睛看前面，小心被偷看！</div>
@@ -364,7 +423,7 @@ function urinal(){
   const stamp=(t,ok)=>{stp.textContent=t;stp.className='ustamp'+(ok?' ok':'');void stp.offsetWidth;stp.classList.add('on');setTimeout(()=>stp.classList.remove('on'),2200)};
   const lean=(u,on)=>{const g=$('wp'+u);if(!g)return;g.style.transition='transform .22s ease';g.style.transformBox='fill-box';g.style.transformOrigin='50% 100%';g.style.transform=on?`translate(${toMe(u)*16}px,0) rotate(${toMe(u)*10}deg)`:''};
   const zoom=u=>{const sv=$('wcSvg'),v=sv.viewBox.baseVal;sv.style.transformOrigin=`${((SX(me)+SX(u))/2-v.x)/v.width*100}% ${(150-v.y)/v.height*100}%`;sv.style.transform='scale(1.55)';setTimeout(()=>sv.style.transform='',2600)};
-  const exposed=u=>{G.stats.exposed++;lean(u,1);box.classList.remove('flash');void box.offsetWidth;box.classList.add('flash');zoom(u);stamp('被看光了！');setTimeout(()=>lean(u,0),2600)};
+  const exposed=u=>{G.stats.exposed++;SFX.flash();lean(u,1);box.classList.remove('flash');void box.offsetWidth;box.classList.add('flash');zoom(u);stamp('被看光了！');setTimeout(()=>lean(u,0),2600)};
   // 主角擋的姿勢：一邊或兩邊同時
   const guard={};
   const guardPaint=()=>{const n=performance.now(),L=(guard[-1]||0)>n,R=(guard[1]||0)>n;POSE[me]=L&&R?2:L?-1:R?1:0;paint(me,me)};
@@ -374,7 +433,7 @@ function urinal(){
   const lock=u=>{done[u]=1;ev[u].st='over';calm(u);
     $('wcPanel').querySelectorAll(`[data-p="${u}"],[data-b="${u}"]`).forEach(b=>{b.disabled=true;b.classList.remove('hot')});
     if(nbs.every(v=>done[v]))endAt=Math.min(endAt,performance.now()-t0+2800)};
-  const startPeek=(u,t)=>{const e=ev[u];e.st='peek';e.t=t;turn(u,toMe(u),me,120);bub[u]=['👀','#ffd23f'];redraw();alarm();
+  const startPeek=(u,t)=>{const e=ev[u];e.st='peek';e.t=t;SFX.alarm(peeking().length>1?3:2);turn(u,toMe(u),me,120);bub[u]=['👀','#ffd23f'];redraw();alarm();
     const p=peeking();msg(p.length>1?'⚠ 兩邊同時在偷看！A＋D 一起擋（或兩指點左右兩側）':`⚠ ${side(u)}在偷看你！1 秒內按「擋${side(u)[0]}」（或點那一側的畫面）`,1)};
   let blk=()=>{},pk=()=>{};
   // 點畫面：點自己左邊擋左、右邊擋右
@@ -389,27 +448,29 @@ function urinal(){
         const rt=(t-e.t)/1000;e.st='idle';e.at=t+2400+Math.random()*3200;calm(u);xp+=1;look(u,0);G.stats.block++;
         bub[u]=['🛡','#7fe3ff'];clr(u);
         const dbl=lastBlk&&lastBlk.u===other(u)&&t-lastBlk.t<1000;lastBlk={u,t};
-        if(dbl){bub[me]=['雙擋！','#7fe3ff'];stamp('雙擋！',1);msg('🛡🛡 左右同時擋住！一個都看不到（自信 +1）')}
-        else{bub[me]=['擋！','#7fe3ff'];stamp(`擋住！${rt.toFixed(2)}s`,1);msg(`🛡 ${rt.toFixed(2)} 秒擋住${side(u)}的視線！（自信 +1）`)}
+        if(dbl){SFX.dbl();bub[me]=['雙擋！','#7fe3ff'];stamp('雙擋！',1);msg('🛡🛡 左右同時擋住！一個都看不到（自信 +1）')}
+        else{SFX.block();bub[me]=['擋！','#7fe3ff'];stamp(`擋住！${rt.toFixed(2)}s`,1);msg(`🛡 ${rt.toFixed(2)} 秒擋住${side(u)}的視線！（自信 +1）`)}
         redraw();clr(me);
-      }else{bub[me]=['…','#ccc'];redraw();clr(me,500);msg(`（對著${side(u)}的空氣擋了一下）`)}
+      }else{SFX.whiff();bub[me]=['…','#ccc'];redraw();clr(me,500);msg(`（對著${side(u)}的空氣擋了一下）`)}
     };
     pk=u=>{
       if(fin||done[u])return;const t=performance.now()-t0;if(t<(hcd[u]||0))return;hcd[u]=t+1600;G.stats.peek++;
       const e=ev[u];look(me,toU(u),1300);
       if(e.st==='peek'){// 四目相交：互相看光，直接比
+        SFX.flash();
         bub[u]=['😳','#ff9f9f'];bub[me]=['😳','#ff9f9f'];redraw();clr(u,3000);clr(me,3000);zoom(u);
         const d=duel(u);msg(`四目相交！互相看光…${verdict(u,d)}`,d<0);lock(u);return}
       e.st='busy';bub[me]=['👀','#ffd23f'];redraw();
       setTimeout(()=>{
         if(fin||done[u])return;
         if(Math.random()<.7){// 對方 70% 擋下
+          SFX.thud();
           POSE[u]=toMe(u);paint(u,me);// 對方不回頭，只伸手遮住
           setTimeout(()=>{delete POSE[u];paint(u,me)},900);
           bub[u]=['🛡','#7fe3ff'];bub[me]=['😅','#ffd23f'];redraw();clr(u,1400);clr(me,1400);
           msg(`被${side(u)}擋下來了！等一下再找機會`,1);e.st='idle';e.at=performance.now()-t0+1800+Math.random()*2600;
         }else{
-          bub[me]=['👀','#ffd23f'];redraw();clr(me,2500);zoom(u);stamp('偷看成功！',1);
+          SFX.shutter();bub[me]=['👀','#ffd23f'];redraw();clr(me,2500);zoom(u);stamp('偷看成功！',1);
           const d=duel(u);msg(`偷看成功！${verdict(u,d)}`,d<0);lock(u);
         }
       },260);
@@ -425,7 +486,7 @@ function urinal(){
           bub[u]=[d>0?'😞':d<0?'😤':'😐','#fff'];redraw();clr(u,3500);
           msg(`${side(u)}看光你了！${verdict(u,d)}`,d<0);lock(u)}}
       if(t<endAt)return requestAnimationFrame(f);
-      fin=true;fx({});al.classList.remove('on');box.classList.remove('danger');$('wcSvg').onpointerdown=null;G.xp=xp;addXp(xp);const lv1=lvNow();if(lv1>lv0)mood(me,{aura:TIER[lv1].c},me);
+      fin=true;SFX.pee(false);fx({});al.classList.remove('on');box.classList.remove('danger');$('wcSvg').onpointerdown=null;G.xp=xp;addXp(xp);const lv1=lvNow();if(lv1>lv0){mood(me,{aura:TIER[lv1].c},me);setTimeout(SFX.lvup,500)}
       msg(`尿完了。這次自信 ${xp>=0?'+':''}${xp}${lv1>lv0?` · <b style="color:var(--amber)">升級！${lvTxt(lv1)}</b>`:lv1<lv0?` · 降級：${lvTxt(lv1)}`:''}`,lv1<lv0);
       $('wcPanel').querySelectorAll('button').forEach(b=>b.disabled=true);
       setTimeout(()=>res(true),1600);
@@ -649,11 +710,11 @@ const SHOT1=1.0,SHOT2=1.9,SHOT3=2.3,SHOT4=1.6,SHOT5=2.4;
 const smooth=r=>r*r*(3-2*r);
 async function intro(){
   cine(true,true);show('vIntro');const sv=$('wcSvg');
-  const s1={dur:SHOT1,setup(){},tick:p=>{
+  const s1={dur:SHOT1,setup(){SFX.heart(.2)},tick:p=>{
     const ex=p<.22?'calm':'urge',sh=p>.22?(Math.random()-.5)*2.4*p:0;
     sv.innerHTML=sceneOut()+heroFront(ex,180+sh,128,1.3,ex==='urge'?Math.sin(p*40)*1.2:0);
     vb([60,40,240,180],[92,58,176,132],p,180,100)}};
-  const s2={dur:SHOT2,setup(){sv.innerHTML=wcEnter()},tick:p=>{
+  const s2={dur:SHOT2,setup(){sv.innerHTML=wcEnter();SFX.ding(.46);for(let i=0;i<8;i++)SFX.step(.66+i*.155,.34-i*.025)},tick:p=>{
     const g=$('wcMe');if(!g)return;
     // 0~.12 看左、.12~.24 看右、.24~.34 再看左發現男廁、.34~1 衝進去
     let lk=0,x=240,y=258,s=1.45,op=1,bubble='';
@@ -666,7 +727,7 @@ async function intro(){
     g.setAttribute('opacity',op.toFixed(2));
     vb([12,8,340,250],[6,4,348,256],p,x)}};
   // 三：從洗手台鏡子開始（鏡中閃過主角），鏡頭往左繞過洗手台，後面是一排空的小便斗，主角從右下衝向 3 號
-  const s3={dur:SHOT3,setup(){},tick:p=>{
+  const s3={dur:SHOT3,setup(){SFX.whoosh(.3,.9);for(let i=0;i<9;i++)SFX.step(.66+i*.17,.4-i*.03)},tick:p=>{
     const q=eio(seg(p,.16,.9)),cx=lerp(385,0,q),off=-(cx-385)*.75;
     const cam=[cx,lerp(32,8,q),lerp(210,360,q),lerp(152,252,q)];
     const r=seg(p,.04,.3),refl=r>0&&r<1?heroFront('urge',lerp(240,-40,r),70,.45):'';
@@ -679,25 +740,25 @@ async function intro(){
       
     vb(cam,cam,1,fx)}};
   // 四：從小便斗後方的牆往主角正面拍：正要解放
-  const s4={dur:SHOT4,setup(){},tick:p=>{const rel=p>.62,r=seg(p,.62,1);
+  const s4={dur:SHOT4,setup(){SFX.zip(.25);SFX.sigh(1);const id=ANIM;setTimeout(()=>{if(ANIM===id)SFX.pee(true)},1000)},tick:p=>{const rel=p>.62,r=seg(p,.62,1);
     sv.innerHTML=sceneFront()+heroFront(rel?'relief':'urge',180+(rel?0:(Math.random()-.5)*1.6),150,1.25,rel?Math.sin(p*12)*1.5:Math.sin(p*50))+urinalRim
       +(rel?`<text x="200" y="${(80-r*12).toFixed(1)}" text-anchor="middle" font-size="20" font-weight="900" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" opacity="${(1-seg(p,.88,1)).toFixed(2)}">呼～</text>`:'');
     vb([30,24,300,218],[66,46,228,166],p,180,120)}};
   // 五：鏡頭拉回主角背後，兩個陌生人走過來，站左右兩側
-  const s5={dur:SHOT5,setup(){wcDraw([],ME_U);sv.insertAdjacentHTML('beforeend','<g id="wcWalk"></g>')},tick:p=>{
+  const s5={dur:SHOT5,setup(){for(let i=0;i<7;i++)SFX.step(.5+i*.25,.2);wcDraw([],ME_U);sv.insertAdjacentHTML('beforeend','<g id="wcWalk"></g>')},tick:p=>{
     const w=$('wcWalk');if(!w)return;const r=seg(p,.2,.9),e=1-Math.pow(1-r,2),bob=d=>Math.abs(Math.sin(r*Math.PI*7+d))*3*(1-r);
     w.innerHTML=person(CROWD[2],lerp(-50,SX(2),e),206-bob(0),PS)+person(CROWD[4],lerp(410,SX(4),e),206-bob(1),PS);
     vb([136,100,88,66],[20,28,320,232],p,180)}};
   // 六：拉大張力，左右近拍：主角皺眉瞄左 → 左邊奸笑 → 主角瞄右 → 右邊奸笑
-  const hero6=d=>({dur:.75,setup(){},tick:p=>{const e=d*eio(seg(p,.1,.45));
+  const hero6=d=>({dur:.75,setup(){SFX.drone(true);SFX.heart(0);SFX.whoosh(0,.25)},tick:p=>{const e=d*eio(seg(p,.1,.45));
     sv.innerHTML=sceneFront()+heroFront('wary',180+(Math.random()-.5)*1.2,140,1.3,e*3,e)+tension(p,'#2a0010');
     vb([62,44,236,170],[92,66,176,127],p,180,100)}});
-  const str6=(u,d)=>({dur:1,setup(){},tick:p=>{const sm=p>.28;
+  const str6=(u,d)=>({dur:1,setup(){SFX.whoosh(0,.25);SFX.sting(.26);SFX.hehe(.32)},tick:p=>{const sm=p>.28;
     sv.innerHTML=sceneSide(d)+`<g transform="rotate(${d*-5} 180 130)">${strangerFront(CROWD[u],sm?'smirk':'neutral',180,142,1.3,-d)}</g>`
       +(sm?`<text x="${180+d*22}" y="${(92-seg(p,.28,1)*8).toFixed(1)}" text-anchor="middle" font-size="18" font-weight="900" fill="#e8c6ff" stroke="#1a0626" stroke-width="3.5" paint-order="stroke">嘿嘿…</text>`:'')+tension(p,'#24003a');
     vb([56,40,248,180],[96,70,168,122],p,180,105)}});
   const list=[s1,s2,s3,s4,s5,hero6(-1),str6(2,-1),hero6(1),str6(4,1)];if(window.__d)window.__d.shots=list;
-  await runShots(list,false);
+  const ok=await runShots(list,false);SFX.drone(false);if(!ok)SFX.cut();
   cine(false);
 }
 
@@ -709,7 +770,7 @@ async function toilet(){
   const fs=[...FACES.keys()].sort(()=>Math.random()-.5);
   CROWD={2:{...rndPerson(),face:fs[0]},4:{...rndPerson(),face:fs[1]}};
   await intro();
-  show('vToilet');wcDraw(NBS,ME_U);fitGame();
+  show('vToilet');wcDraw(NBS,ME_U);fitGame();SFX.pee(true);
   return urinal();
 }
 
@@ -729,6 +790,9 @@ addEventListener('resize',fitTitle);
 $('bStart').onclick=play;
 $('bSkip').onclick=stopShots;
 $('bHelp').onclick=()=>show('vHelp');
+const muteIcon=()=>{$('bMute').innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/>${SFX.muted?'<path d="M17 9l5 6M22 9l-5 6"/>':'<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'}</svg>`};
+$('bMute').onclick=()=>{SFX.toggle();muteIcon()};muteIcon();
+addEventListener('keydown',e=>{if(!e.repeat&&(e.key==='m'||e.key==='M')){SFX.toggle();muteIcon()}});
 
 /* ===== 一局 ===== */
 let playing=false;
@@ -750,6 +814,7 @@ function end(){
     <div class="kv" style="grid-template-columns:1fr 1fr"><div>自信<b>${G.xp>=0?'+':''}${G.xp}</b></div><div>雞雞等級<b style="font-size:15px;color:${TIER[lv1].c}">${lvTxt(lv1)}${lv1>G.lv0?' ↑':lv1<G.lv0?' ↓':''}</b></div></div>
     <button class="yb" id="again" data-key="SPACE" style="margin-top:14px;font-size:20px">再尿一次</button><button class="gb" id="home" data-key="H" style="margin-top:10px">回首頁</button>`;
   $('again').onclick=play;$('home').onclick=title;
+  if(s.win>s.lose)SFX.win();
   show('vEnd');
 }
 
