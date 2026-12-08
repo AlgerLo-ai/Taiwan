@@ -418,8 +418,9 @@ function urinal(){
   const bub={};const redraw=()=>fx(bub);
   const clr=(u,ms=1200)=>setTimeout(()=>{delete bub[u];redraw()},ms);
   const box=$('wcBox'),al=$('uAlert'),stp=$('uStamp'),bB=u=>$('wcPanel').querySelector('[data-b="'+u+'"]'),peeking=()=>nbs.filter(u=>ev[u].st==='peek');
-  const alarm=()=>{const p=peeking();if(!p.length)return;al.innerHTML=`👀 ${p.length>1?'兩邊同時':side(p[0])}在偷看！1 秒內擋${p.length>1?'左＋右':side(p[0])[0]}<i></i>`;al.classList.remove('on');void al.offsetWidth;al.classList.add('on');box.classList.add('danger');p.forEach(u=>{const b=bB(u);if(b)b.classList.add('hot')});try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}};
-  const calm=u=>{const b=bB(u);if(b)b.classList.remove('hot');if(peeking().length)return;al.classList.remove('on');box.classList.remove('danger')};
+  const alTxt=p=>`👀 ${p.length>1?'兩邊同時':side(p[0])}在偷看！1 秒內擋${p.length>1?'左＋右':side(p[0])[0]}`;
+  const alarm=()=>{const p=peeking();if(!p.length)return;al.innerHTML=`<b>${alTxt(p)}</b><i></i>`;al.classList.remove('on');void al.offsetWidth;al.classList.add('on');box.classList.add('danger');p.forEach(u=>{const b=bB(u);if(b)b.classList.add('hot')});try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}};
+  const calm=u=>{const b=bB(u);if(b)b.classList.remove('hot');const p=peeking();if(p.length){const t=al.querySelector('b');if(t)t.textContent=alTxt(p);return}al.classList.remove('on');box.classList.remove('danger')};
   const stamp=(t,ok)=>{stp.textContent=t;stp.className='ustamp'+(ok?' ok':'');void stp.offsetWidth;stp.classList.add('on');setTimeout(()=>stp.classList.remove('on'),2200)};
   const lean=(u,on)=>{const g=$('wp'+u);if(!g)return;g.style.transition='transform .22s ease';g.style.transformBox='fill-box';g.style.transformOrigin='50% 100%';g.style.transform=on?`translate(${toMe(u)*16}px,0) rotate(${toMe(u)*10}deg)`:''};
   const zoom=u=>{const sv=$('wcSvg'),v=sv.viewBox.baseVal;sv.style.transformOrigin=`${((SX(me)+SX(u))/2-v.x)/v.width*100}% ${(150-v.y)/v.height*100}%`;sv.style.transform='scale(1.55)';setTimeout(()=>sv.style.transform='',2600)};
@@ -437,8 +438,9 @@ function urinal(){
     const p=peeking();msg(p.length>1?'⚠ 兩邊同時在偷看！A＋D 一起擋（或兩指點左右兩側）':`⚠ ${side(u)}在偷看你！1 秒內按「擋${side(u)[0]}」（或點那一側的畫面）`,1)};
   let blk=()=>{},pk=()=>{};
   // 點畫面：點自己左邊擋左、右邊擋右
-  $('wcSvg').onpointerdown=e=>{if(fin||!peeking().length)return;e.preventDefault();const sv=$('wcSvg'),pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
-    const x=pt.matrixTransform(sv.getScreenCTM().inverse()).x;blk(x<SX(me)?me-1:me+1)};
+  // 以主角在螢幕上的實際位置判斷左右（getBoundingClientRect 會算進縮放等 CSS transform，Safari 也準）
+  $('wcSvg').onpointerdown=e=>{if(fin||!peeking().length)return;e.preventDefault();const g=$('wp'+me);if(!g)return;
+    const r=g.getBoundingClientRect(),cx=r.left+r.width/2;blk(e.clientX<cx?me-1:me+1)};
   return new Promise(res=>{
     t0=performance.now();
     blk=u=>{
