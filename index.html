@@ -45,10 +45,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .dim{color:var(--mute);font-size:12px}
 
 /* ---------- 標題 ---------- */
-.brand{position:absolute;left:max(20px,env(safe-area-inset-left));top:18px}
+.brand{position:absolute;left:max(20px,env(safe-area-inset-left));top:calc(7vh + 10px);z-index:1}
 .brand h1{margin:0;font-size:clamp(48px,11vw,80px);font-weight:900;letter-spacing:.08em;line-height:1;color:#fff;text-shadow:0 3px 18px rgba(0,0,0,.7),0 0 30px rgba(255,194,26,.35)}
 .brand p{margin:6px 0 0;font-size:13px;font-weight:700;letter-spacing:.2em;color:#fff;text-shadow:0 1px 6px #000}
-.tr{position:absolute;right:16px;top:16px}
+.tr{position:absolute;right:16px;top:calc(7vh + 10px)}
 .tsheet{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:14px;border-radius:18px;background:rgba(10,12,14,.78);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .tsheet h3{margin:2px 2px 8px;font-size:13px;letter-spacing:.14em;color:var(--amber)}
 .stats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
@@ -84,6 +84,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 @keyframes aura{to{transform:scale(1.07,1.13);opacity:.7}}
 .spark{animation:spark .2s steps(2) infinite}@keyframes spark{50%{opacity:0}}
 @media(max-width:640px){.wc svg{height:calc(100% - 300px)}}
+.wc.fullv svg{height:100%}
+#lbx i{position:absolute;left:0;right:0;height:0;background:#000;transition:height .8s ease;pointer-events:none;z-index:2}#lbx i:first-child{top:0}#lbx i:last-child{bottom:0}
+.wc.cine #lbx i{height:7vh}
 .ualert{position:absolute;left:50%;top:10px;transform:translateX(-50%) scale(.6);opacity:0;transition:transform .12s,opacity .12s;background:#ff4a3d;color:#fff;font-weight:900;font-size:22px;padding:8px 18px;border-radius:14px;box-shadow:0 0 0 4px rgba(255,74,61,.35),0 8px 30px rgba(0,0,0,.5);white-space:nowrap;pointer-events:none;z-index:3}
 .ualert.on{opacity:1;transform:translateX(-50%) scale(1)}
 .ualert i{display:block;height:6px;margin-top:6px;border-radius:3px;background:#fff;transform-origin:left;animation:cd 1s linear forwards}@keyframes cd{to{transform:scaleX(0)}}
@@ -97,7 +100,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 <body>
 <div id="app">
 <!-- 廁所場景（常駐底層） -->
-<div class="wc" id="wcBox"><svg viewBox="0 0 360 260" preserveAspectRatio="xMidYMax meet" id="wcSvg"></svg><div class="ualert" id="uAlert"></div><div class="ustamp" id="uStamp"></div></div>
+<div class="wc" id="wcBox"><svg viewBox="0 0 360 260" preserveAspectRatio="xMidYMax meet" id="wcSvg"></svg><div id="lbx"><i></i><i></i></div><div class="ualert" id="uAlert"></div><div class="ustamp" id="uStamp"></div></div>
 
 <!-- 標題 -->
 <div class="layer view on" id="vTitle">
@@ -123,6 +126,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 
 <!-- 結算 -->
 <div class="layer view" id="vEnd"><div class="full"><div class="card" id="endBox"></div></div></div>
+
+<!-- 開場動畫 -->
+<div class="layer view" id="vIntro"><button class="pl" id="bSkip" data-key="SPACE" style="position:absolute;right:14px;bottom:calc(7vh + 14px)">跳過 ▸</button></div>
 
 <!-- 廁所面板 -->
 <div class="layer view" id="vToilet"><div class="sheet" id="wcPanel"></div></div>
@@ -164,8 +170,8 @@ function rndPerson(){
     sc:pick(SHIRT),sc2:pick(SHIRT),pants:Math.random()<.25?'shorts':'long',pc:pick(PANTS),shoe:pick(['#111','#eee','#7a4a2a','#2f6fd6']),
     bag:Math.random()<.22,flip:Math.random()<.2,w:.86+Math.random()*.45,h:.88+Math.random()*.2}
 }
-// 玩家：不戴帽子的帥哥——蓬鬆後梳黑髮、寬肩窄腰、白色合身 T、黑色窄管褲、白球鞋
-const ME={skin:'#f3cfae',hair:'hunk',hc:'#141418',top:'plain',sc:'#f6f6f4',pants:'long',pc:'#1c1d21',shoe:'#f2f2f2',bag:false,fit:1,w:.96,h:1.1};
+// 主角（原創角色）：銀灰蓬鬆短髮、米色夾克＋白 T、深色窄管褲、白球鞋
+const ME={skin:'#f1cfb0',hair:'silver',hc:'#d3d6d9',top:'jacket',sc:'#e6d8bd',pants:'long',pc:'#2a2c31',shoe:'#f2f2f2',bag:false,fit:1,w:.96,h:1.1};
 function person(t,x,y,sc=1,lk=0,md=null){
   const S=t.skin,armC=t.top==='tank'?S:t.sc;let s='';
   const aura=md&&md.aura,sad=md==='sad';
@@ -178,12 +184,13 @@ function person(t,x,y,sc=1,lk=0,md=null){
     :`<path d="M-11 0h9M2 0h9" stroke="${t.shoe}" stroke-width="4.5" stroke-linecap="round"/>`;
   const sh=t.fit?17:14;
   s+=`<path d="M-${sh} -56L-${sh+4} -32M${sh} -56L${sh+4} -32" stroke="${armC}" stroke-width="${t.fit?6.5:7}" stroke-linecap="round"/>`;
-  if(t.fit)s+=`<path d="M-${sh+2} -46L-${sh+4} -32M${sh+2} -46L${sh+4} -32" stroke="${S}" stroke-width="6" stroke-linecap="round"/>`;
+  if(t.fit&&t.top!=='jacket')s+=`<path d="M-${sh+2} -46L-${sh+4} -32M${sh+2} -46L${sh+4} -32" stroke="${S}" stroke-width="6" stroke-linecap="round"/>`;
   s+=`<circle cx="-${sh+4}" cy="-31" r="3.2" fill="${S}"/><circle cx="${sh+4}" cy="-31" r="3.2" fill="${S}"/>`;
   if(t.top==='tank')s+=`<path d="M-11 -57L-14 -50M11 -57L14 -50" stroke="${t.sc}" stroke-width="3"/>`;
   const torso=t.fit?'M-11 -24L-17 -56Q0 -63 17 -56L11 -24Z':'M-15 -24L-14 -57Q0 -63 14 -57L15 -24Z';
   s+=`<path d="${torso}" fill="${t.sc}" stroke="rgba(0,0,0,.55)" stroke-width="1.2"/>`;
   if(t.fit)s+=`<path d="M0 -58V-30M-9 -50Q-4 -46 -1 -50M9 -50Q4 -46 1 -50" stroke="rgba(0,0,0,.12)" stroke-width="1.4" fill="none"/>`;
+  if(t.top==='jacket')s+=`<path d="M-13 -60Q0 -65 13 -60L12 -55Q0 -59 -12 -55Z" fill="#cdbd9e" stroke="rgba(0,0,0,.35)" stroke-width=".8"/><path d="M0 -56V-27M-11 -28H11" stroke="rgba(0,0,0,.18)" stroke-width="1.4"/>`;
   if(t.top==='stripe')s+=`<g stroke="${t.sc2}" stroke-width="3">${[-51,-44,-37,-30].map(y=>`<path d="M-14 ${y}H14"/>`).join('')}</g>`;
   if(t.top==='check')s+=`<g stroke="${t.sc2}" stroke-width="2" opacity=".7">${[-50,-40,-30].map(y=>`<path d="M-14 ${y}H14"/>`).join('')}${[-8,0,8].map(x=>`<path d="M${x} -58V-25"/>`).join('')}</g>`;
   if(t.top==='vest')s+=`<path d="M-15 -24L-14 -57H-6V-24ZM15 -24L14 -57H6V-24Z" fill="#ff7a1a"/><path d="M-15 -36H15M-15 -32H15" stroke="#e8ff5a" stroke-width="2.4"/>`;
@@ -202,6 +209,10 @@ function person(t,x,y,sc=1,lk=0,md=null){
     case'cap':s+=`<path d="${back}" fill="${H}"/><path d="M-14 -73A14 13 0 0 1 14 -73Z" fill="${t.cap}"/><path d="M-5 -74Q0 -78 5 -74" stroke="${S}" stroke-width="2.5" fill="none"/>`;break;
     case'beanie':s+=`<path d="M-14 -70A14 15 0 0 1 14 -70Z" fill="${t.cap}"/><path d="M-14 -70H14" stroke="rgba(0,0,0,.3)" stroke-width="3"/><circle cx="0" cy="-86" r="3" fill="${t.cap}"/>`;break;
     case'helmet':s+=`<path d="M-15 -69A15 15 0 0 1 15 -69L15 -66H-15Z" fill="${t.cap}" stroke="#000" stroke-width="1.2"/><path d="M-3 -83H3V-67H-3Z" fill="#222" opacity=".6"/>`;break;
+    case'silver':// 銀灰色：兩側短、頂部蓬鬆往後梳
+      s+=`<path d="M-13 -71A13 13 0 1 1 13 -71Q12 -64 0 -63Q-12 -64 -13 -71Z" fill="${H}" opacity=".8"/>
+        <path d="M-12 -76Q-13 -91 0 -93Q15 -93 15 -81Q15 -73 10 -72Q0 -70 -10 -72Z" fill="${H}" stroke="#9ea3a8" stroke-width=".8"/>
+        <path d="M-7 -89Q2 -92 10 -86M-9 -83Q1 -87 12 -80" stroke="#a4a9ae" stroke-width="1.2" fill="none"/><path d="M-5 -91Q3 -93 9 -89" stroke="#fff" stroke-width="1.4" opacity=".6" fill="none"/>`;break;
     case'hunk':// 兩側推短、頂部蓬鬆後梳
       s+=`<path d="M-13 -71A13 13 0 1 1 13 -71Q12 -64 0 -63Q-12 -64 -13 -71Z" fill="${H}" opacity=".55"/>
         <path d="M-11 -76Q-12 -90 0 -92Q14 -93 15 -82Q15 -74 10 -72Q0 -70 -9 -72Z" fill="${H}"/>
@@ -236,14 +247,6 @@ function wcEnter(){
   <rect x="152" y="96" width="56" height="24" rx="4" fill="#1d2b4a"/><text x="180" y="113" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">廁所 WC</text>
   <path d="M164 140h32M172 132l-8 8 8 8" stroke="#2f6fd6" stroke-width="4" fill="none" stroke-linecap="round"/>
   <g id="wcMe"></g>`;
-}
-async function walkIn(){
-  $('wcSvg').innerHTML=wcEnter();const g=$('wcMe');
-  const dur=2600,t0=performance.now();
-  await new Promise(res=>{const f=now=>{const p=Math.min(1,(now-t0)/dur),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
-    const x=lerp(190,105,e),y=lerp(262,196,e),s=lerp(1.75,.78,e),bob=Math.abs(Math.sin(p*Math.PI*7))*4*s;
-    g.innerHTML=person(ME,x,y-bob,s);g.setAttribute('opacity',p>.86?(1-(p-.86)/.14).toFixed(2):1);
-    p<1?requestAnimationFrame(f):res()};requestAnimationFrame(f)});
 }
 let CROWD={};
 function wcDraw(occ,me){
@@ -354,17 +357,132 @@ function urinal(people,me){
     requestAnimationFrame(f);
   });
 }
+
+/* ===== 運鏡動畫：分鏡＝{dur 秒, setup(), tick(p 0~1)}，硬切不閃黑 ===== */
+const eio=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+const clamp01=p=>Math.max(0,Math.min(1,p));
+const seg=(p,a,b)=>clamp01((p-a)/(b-a));
+// 鏡頭框 a→b；畫面比鏡頭窄（手機直式）時，以 fx 為中心跟拍，不超出鏡頭框
+function vb(a,b,p,fx=180){
+  let [x,y,w,h]=a.map((v,i)=>lerp(v,b[i],eio(p)));
+  const r=$('wcSvg').getBoundingClientRect(),A=r.width/Math.max(1,r.height);
+  if(w/h>A){const w2=h*A;x=Math.max(x,Math.min(x+w-w2,fx-w2/2));w=w2}
+  $('wcSvg').setAttribute('viewBox',[x,y,w,h].map(v=>v.toFixed(2)).join(' '));
+}
+let ANIM=0;
+function cine(on,full){
+  const sv=$('wcSvg');$('wcBox').classList.toggle('cine',!!on);$('wcBox').classList.toggle('fullv',!!full);
+  sv.setAttribute('preserveAspectRatio',on?'xMidYMid slice':'xMidYMax meet');if(!on)sv.setAttribute('viewBox','0 0 360 260');
+  sv.style.transform='';
+}
+function runShots(list,loop){
+  const id=++ANIM;
+  return new Promise(res=>{
+    let i=0,t0=performance.now();list[0].setup();
+    const f=now=>{
+      if(ANIM!==id)return res(false);
+      let p=(now-t0)/(list[i].dur*1000);
+      if(p>=1){i++;if(i>=list.length){if(!loop)return res(true);i=0}t0=now;list[i].setup();p=0}
+      if(list[i].tick)list[i].tick(clamp01(p));
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
+}
+const stopShots=()=>{ANIM++};
+
+/* 主角正面半身（原創銀髮角色）：ex='calm' 平常、'urge' 尿急皺眉、'relief' 放鬆 */
+function heroFront(ex,x,y,k,tilt=0){
+  const S=ME.skin,H='#d3d6d9',Hd='#9ea3a8',J=ME.sc,Jd='#c9b893',B='#55595f';
+  let s=`<path d="M-82 150Q-80 72 -46 57L-15 46H15L46 57Q80 72 82 150Z" fill="${J}" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/>
+    <path d="M-17 46Q0 57 17 46L15 150H-15Z" fill="#f7f7f5"/>
+    <path d="M-13 47Q0 55 13 47" stroke="#d9d9d4" stroke-width="2" fill="none"/>
+    <path d="M-20 44L-16 48L-18 150M20 44L16 48L18 150" stroke="${Jd}" stroke-width="3" fill="none"/>
+    <path d="M-27 54Q-25 40 -13 37L-16 50ZM27 54Q25 40 13 37L16 50Z" fill="${Jd}" stroke="rgba(0,0,0,.2)" stroke-width=".8"/>
+    <path d="M-60 86H-32V93H-60ZM32 86H60V93H32Z" fill="${Jd}"/><circle cx="-46" cy="89.5" r="1.7" fill="#8a7a5a"/><circle cx="46" cy="89.5" r="1.7" fill="#8a7a5a"/>
+    <path d="M-11 20V45Q0 52 11 45V20Z" fill="${S}"/><path d="M-11 31Q0 38 11 31" stroke="rgba(0,0,0,.12)" stroke-width="4" fill="none"/>
+    <g transform="rotate(${tilt.toFixed(2)} 0 30)">
+    <ellipse cx="-28" cy="1" rx="5" ry="9" fill="${S}" stroke="rgba(0,0,0,.25)"/><ellipse cx="28" cy="1" rx="5" ry="9" fill="${S}" stroke="rgba(0,0,0,.25)"/>
+    <path d="M-27 -10Q-28 19 -15 32Q0 41 15 32Q28 19 27 -10Q27 -38 0 -39Q-27 -38 -27 -10Z" fill="${S}" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/>
+    <path d="M-19 26Q0 39 19 26" stroke="rgba(120,80,60,.08)" stroke-width="7" fill="none"/>
+    <path d="M-28 -6Q-30 -20 -26 -29L-23 -9ZM28 -6Q30 -20 26 -29L23 -9Z" fill="${H}"/>
+    <path d="M-28 -11Q-32 -35 -16 -45Q0 -55 18 -49Q34 -42 30 -11Q28 -23 20 -28Q8 -32 -2 -29Q-14 -32 -22 -25Q-27 -19 -28 -11Z" fill="${H}" stroke="${Hd}" stroke-width="1"/>
+    <path d="M-20 -31Q-6 -45 12 -43M-12 -27Q2 -41 22 -37M-4 -29Q10 -37 26 -27" stroke="${Hd}" stroke-width="1.3" fill="none"/>
+    <path d="M-14 -41Q0 -49 14 -45" stroke="#fff" stroke-width="2.2" opacity=".65" fill="none"/>
+    <path d="M-1 -6Q-2 6 -5 10Q0 13 5 10" stroke="rgba(0,0,0,.35)" stroke-width="1.3" fill="none"/>`;
+  if(ex==='urge'){
+    s+=`<path d="M-21 -16L-5 -10M5 -10L21 -16" stroke="${B}" stroke-width="3" stroke-linecap="round"/>
+      <path d="M-2 -13V-7M2 -13V-7" stroke="rgba(0,0,0,.3)" stroke-width="1"/>
+      <path d="M-17 -3Q-12 -6 -7 -3M7 -3Q12 -6 17 -3" stroke="#2a1f1a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <rect x="-9" y="16" width="18" height="7" rx="2" fill="#fff" stroke="#6a3434" stroke-width="1.2"/><path d="M-3 16V23M3 16V23M-9 19.5H9" stroke="#c9c9c9" stroke-width=".8"/>
+      <path d="M31 -26q4 7 0 10q-4 -3 0 -10ZM-33 -14q3 5 0 7q-3 -2 0 -7Z" fill="#8fd8ff" stroke="#3a9bd0" stroke-width=".6"/>
+      <g stroke="#7f8cff" stroke-width="1.4" opacity=".7"><path d="M-14 -36V-30M-6 -38V-31M2 -38V-31M10 -36V-30"/></g>`;
+  }else if(ex==='relief'){
+    s+=`<path d="M-21 -17Q-13 -21 -5 -18M5 -18Q13 -21 21 -17" stroke="${B}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <path d="M-17 -5Q-12 -1 -7 -5M7 -5Q12 -1 17 -5" stroke="#2a1f1a" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="-17" cy="8" rx="5" ry="2.6" fill="#ff8f8f" opacity=".45"/><ellipse cx="17" cy="8" rx="5" ry="2.6" fill="#ff8f8f" opacity=".45"/>
+      <path d="M-9 18Q0 26 9 18" stroke="#6a3434" stroke-width="1.8" fill="#8a3a3a"/>`;
+  }else{
+    s+=`<path d="M-21 -14Q-13 -18 -5 -15M5 -15Q13 -18 21 -14" stroke="${B}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <ellipse cx="-12" cy="-4" rx="4.6" ry="2.8" fill="#fff"/><ellipse cx="12" cy="-4" rx="4.6" ry="2.8" fill="#fff"/>
+      <circle cx="-12" cy="-4" r="2.3" fill="#2a1f1a"/><circle cx="12" cy="-4" r="2.3" fill="#2a1f1a"/>
+      <path d="M-17 -6Q-12 -8 -7 -6M7 -6Q12 -8 17 -6" stroke="#2a1f1a" stroke-width="1.2" fill="none"/>
+      <path d="M-8 19Q0 22 8 19" stroke="#6a3434" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+  }
+  s+=`</g>`;
+  return`<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${k})">${s}</g>`;
+}
+/* 場景：廁所外的走廊（散景） */
+const BOKEH=Array.from({length:16},()=>[Math.random()*360,Math.random()*200,8+Math.random()*22,pick(['#ffd28a','#ffe9c4','#9fd6ff','#ffb27a']),.15+Math.random()*.3]);
+const sceneOut=()=>`<defs><linearGradient id="og" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4a4650"/><stop offset="1" stop-color="#26252b"/></linearGradient>
+  <filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter></defs>
+  <rect width="360" height="260" fill="url(#og)"/><g filter="url(#bl)">${BOKEH.map(b=>`<circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="${b[2].toFixed(1)}" fill="${b[3]}" opacity="${b[4].toFixed(2)}"/>`).join('')}</g>`;
+/* 場景：從小便斗正面看主角（背後是廁所另一面牆） */
+const sceneFront=()=>`<defs><linearGradient id="fw" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2c3d40"/><stop offset="1" stop-color="#1b2628"/></linearGradient>
+  <filter id="bl2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter></defs>
+  <rect width="360" height="260" fill="url(#fw)"/><g filter="url(#bl2)"><g stroke="#3a5154" stroke-width="1">${Array.from({length:13},(_,i)=>`<path d="M${i*30} 0V260"/>`).join('')}${Array.from({length:9},(_,i)=>`<path d="M0 ${i*30}H360"/>`).join('')}</g>
+  <rect x="60" y="6" width="240" height="5" rx="2" fill="#dff6ff"/><rect x="250" y="70" width="70" height="150" fill="#16201f" stroke="#55626a" stroke-width="4"/><rect x="262" y="40" width="46" height="20" rx="4" fill="#2f6fd6"/></g>`;
+const urinalRim=`<rect x="112" y="232" width="136" height="44" rx="20" fill="#e9eef1" stroke="#9aa5ad" stroke-width="2"/><rect x="128" y="240" width="104" height="10" rx="5" fill="#c8dbe6"/>
+  <rect x="24" y="120" width="30" height="160" rx="6" fill="#cfd7db" opacity=".9"/><rect x="306" y="120" width="30" height="160" rx="6" fill="#cfd7db" opacity=".9"/>`;
+
+/* 標題頁：主角在小便斗的多視角輪播（每 4 秒切一鏡） */
+function titleShots(){
+  CROWD={};cine(true);
+  const wide={dur:4,setup(){wcDraw([1,5],3)},tick:p=>vb([0,10,360,250],[40,40,280,195],p)};
+  const front={dur:4,setup(){},tick:p=>{$('wcSvg').innerHTML=sceneFront()+heroFront('relief',180,150,1.25,Math.sin(p*Math.PI*3)*2.5)+urinalRim;vb([20,15,320,234],[70,50,220,160],p)}};
+  const back={dur:4,setup(){wcDraw([2,4],3);setTimeout(()=>turn(3,.45,3,500),1500);setTimeout(()=>turn(3,0,3,500),2700)},tick:p=>vb([105,70,150,140],[125,85,110,103],p)};
+  const pan={dur:4,setup(){wcDraw([1,4],3)},tick:p=>vb([0,90,160,120],[110,80,140,105],p,lerp(80,180,eio(p)))};
+  runShots([wide,front,back,pan],true);
+}
+
+/* 開場：分鏡一 尿急特寫 → 分鏡二 左後方全身、找到男廁衝進去 */
+const SHOT1=1.0,SHOT2=1.4;
+async function intro(){
+  cine(true,true);show('vIntro');
+  const s1={dur:SHOT1,setup(){},tick:p=>{
+    const ex=p<.22?'calm':'urge',sh=p>.22?(Math.random()-.5)*2.4*p:0;
+    $('wcSvg').innerHTML=sceneOut()+heroFront(ex,180+sh,128,1.3,ex==='urge'?Math.sin(p*40)*1.2:0);
+    vb([60,40,240,180],[92,58,176,132],p)}};
+  const s2={dur:SHOT2,setup(){$('wcSvg').innerHTML=wcEnter()},tick:p=>{
+    const g=$('wcMe');if(!g)return;
+    // 0~.18 看左、.18~.36 看右、.36~.46 再看左發現男廁、.46~1 衝進去
+    let fx=240,lk=0,x=240,y=258,s=1.45,op=1,bubble='';
+    if(p<.18)lk=-eio(seg(p,0,.18));
+    else if(p<.36)lk=lerp(-1,1,eio(seg(p,.18,.36)));
+    else if(p<.46){lk=lerp(1,-1,eio(seg(p,.36,.46)));bubble='!'}
+    else{const r=seg(p,.46,1),e=r*r*(3-2*r);lk=-.6;x=lerp(240,105,e);y=lerp(258,196,e);s=lerp(1.45,.78,e);y-=Math.abs(Math.sin(r*Math.PI*6))*5*s;op=r>.8?1-(r-.8)/.2:1;bubble=r<.35?'!':''}
+    fx=x;
+    g.innerHTML=person(ME,x,y,s,lk)+(bubble?`<g transform="translate(${x-8} ${y-112*s})"><circle r="${8*s/1.9*1.6}" fill="#ffd23f" stroke="#000" stroke-width="1.5"/><text y="${5*s/1.9*1.6}" text-anchor="middle" font-size="${14*s/1.9*1.6}" font-weight="900" fill="#111">!</text></g>`:'');
+    g.setAttribute('opacity',op.toFixed(2));
+    vb([16,24,336,236],[10,20,344,240],p,fx)}};
+  await runShots([s1,s2],false);
+  cine(false);
+}
+
 const wp=h=>{$('wcPanel').innerHTML=`<h3>廁所</h3>`+h};
 async function toilet(){
-  show('vToilet');CROWD={};wp(`<div class="note">左邊男廁、右邊女廁，走進男廁…</div>`);
-  await walkIn();
-  if(Math.random()<.2){
-    let q=1+rnd(3);const q0=q;wcDraw(SLOTS,null);
-    while(q>0){wp(`<div class="note bad">全部客滿！前面還有 ${q} 個人在排…</div><div class="bar"><i id="qb"></i></div>`);
-      requestAnimationFrame(()=>{const b=$('qb');if(b){b.style.transition='width 2.5s linear';b.style.width='100%'}});
-      await sleep(2500);q--}
-    wp(`<div class="note">終於輪到你（等了 ${q0} 個人）</div>`);await sleep(900);
-  }
+  await intro();
+  show('vToilet');CROWD={};
   const people=pick(LAYOUTS);
   wcDraw(people,null);
   const free=SLOTS.filter(u=>!people.includes(u));
@@ -380,7 +498,7 @@ async function toilet(){
 
 /* ===== 標題 ===== */
 function title(){
-  $('wcSvg').style.transform='';$('wcSvg').innerHTML=wcEnter();
+  titleShots();
   const xp=store.get('bdx_xp',0),lv=lvNow(),R=store.get('bdx_rec',{n:0,win:0,lose:0});
   $('tStats').innerHTML=`<span class="pl hl"><small>等級</small><b style="color:${TIER[lv].c}">${lvTxt(lv)}</b></span><span class="pl"><small>自信</small>${xp}</span>
     <span class="pl"><small>場數</small>${R.n}</span><span class="pl"><small>勝／負</small>${R.win}／${R.lose}</span>`;
@@ -390,12 +508,13 @@ function title(){
   show('vTitle');
 }
 $('bStart').onclick=play;
+$('bSkip').onclick=stopShots;
 $('bHelp').onclick=()=>show('vHelp');
 
 /* ===== 一局 ===== */
 let playing=false;
 async function play(){
-  if(playing)return;playing=true;
+  if(playing)return;playing=true;stopShots();
   G={stats:{peek:0,block:0,win:0,lose:0,tie:0,exposed:0},xp:0,lv0:lvNow()};
   try{await toilet()}finally{playing=false}
   end();
@@ -413,7 +532,7 @@ function end(){
   show('vEnd');
 }
 
-if(location.search.includes('dbg'))window.__d={toilet,urinal,wcDraw,play,get G(){return G}};
+if(location.search.includes('dbg'))window.__d={toilet,urinal,wcDraw,play,intro,titleShots,stopShots,heroFront,sceneOut,sceneFront,urinalRim,wcEnter,person,ME,vb,cine,get G(){return G}};
 title();
 }
 </script>
