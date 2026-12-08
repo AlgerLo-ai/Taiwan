@@ -94,6 +94,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .ustamp.on{opacity:1;transform:translate(-50%,-50%) rotate(-8deg) scale(1)}.ustamp.ok{color:#3fd6ff;border-color:#3fd6ff}
 .wc.danger{box-shadow:inset 0 0 0 6px rgba(255,74,61,.85)}
 .wc.flash::after{content:'';position:absolute;inset:0;background:#fff;animation:fl .4s ease-out forwards;pointer-events:none}@keyframes fl{from{opacity:.9}to{opacity:0}}
+.gb:disabled{opacity:.35;filter:grayscale(1);cursor:default}
 .gb.hot{animation:hot .22s ease-in-out infinite alternate;border-color:#ff4a3d!important;background:rgba(255,74,61,.3)!important}@keyframes hot{to{transform:scale(1.07)}}
 </style>
 </head>
@@ -117,9 +118,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 <!-- 說明 -->
 <div class="layer view" id="vHelp"><div class="full"><div class="card">
   <h2>玩法</h2>
-  <p>走進男廁，挑一個空的小便斗。旁邊有人就會開始「比大小」。</p>
-  <p>對方 👀 偷看你時，<b style="color:var(--amber)">1 秒內</b>按那一邊的「擋」（A／D，或點畫面那一側）；沒擋到就被看光，直接比等級。</p>
-  <p>你也能偷看左右（Q／E）：看到對方等級就比輸贏，贏了全身發光，但可能被抓包、或剛好四目相交。</p>
+  <p>你站正中間的 3 號小便斗，左右（2、4 號）各來一個不懷好意的陌生人，開始「比大小」。</p>
+  <p>對方 👀 偷看你時，<b style="color:var(--amber)">1 秒內</b>按那一邊的「擋」（A／D，或點畫面那一側）；<b style="color:var(--amber)">兩邊同時偷看</b>就 A＋D 一起按（手機兩指一起點），兩邊都擋住。沒擋到就被看光，直接比等級。</p>
+  <p>你也能偷看（Q／E），但對方有 <b>70%</b> 會擋下來；看到了就比等級。</p>
+  <p>每一邊比完等級，那一側就結束、按鈕變灰。贏的人冒出賽亞人氣場（鐵／銀／金），輸的人頭上三條線。</p>
   <p>自信累積會升級：<b style="color:#9aa1aa">鐵雞雞</b> → <b style="color:#dfe7f0">銀雞雞</b>（8）→ <b style="color:#ffc928">黃金雞雞</b>（24）。</p>
   <button class="gb" data-back data-key="ENTER">知道了</button>
 </div></div></div>
@@ -156,8 +158,8 @@ addEventListener('keydown',e=>{
 let G={stats:{peek:0,block:0,win:0,lose:0,tie:0,exposed:0},xp:0,lv0:0};
 
 /* ===== 廁所小遊戲 ===== */
-// 5 個小便斗：陌生人站 1/3/5 或 2/4
-const NU=5,SLOTS=[1,2,3,4,5],LAYOUTS=[[1,3,5],[2,4]];
+// 5 個小便斗：主角固定站 3 號，兩個陌生人站 2、4 號
+const NU=5,SLOTS=[1,2,3,4,5],ME_U=3,NBS=[2,4];
 const SX=u=>u*60,PS=.9;
 /* 陌生人造型（背面）：膚色、髮型、帽子、上衣、褲子、體型、配件隨機 */
 const SKIN=['#f3cfae','#e8b892','#d29a6c','#b07a4f','#8a5a3a'];
@@ -172,8 +174,8 @@ function rndPerson(){
 }
 // 主角（原創角色）：銀灰蓬鬆短髮、米色夾克＋白 T、深色窄管褲、白球鞋
 const ME={skin:'#f1cfb0',hair:'silver',hc:'#d3d6d9',top:'jacket',sc:'#e6d8bd',pants:'long',pc:'#2a2c31',shoe:'#f2f2f2',bag:false,fit:1,w:.96,h:1.1};
-function person(t,x,y,sc=1,lk=0,md=null){
-  const S=t.skin,armC=t.top==='tank'?S:t.sc;let s='';
+function person(t,x,y,sc=1,lk=0,md=null,pose=0){
+  const S=t.skin,armC=t.top==='tank'?S:t.sc;let s=`<ellipse cx="1" cy="1" rx="17" ry="3.4" fill="#000" opacity=".32"/>`;
   const aura=md&&md.aura,sad=md==='sad';
   // 賽亞人式氣場：身後的火焰光暈（顏色＝鐵／銀／金）
   if(aura)s+=`<g class="aura" filter="url(#ab)"><path d="M-36 2Q-48 -40 -31 -72Q-38 -102 -17 -106Q-11 -126 0 -138Q11 -126 17 -106Q38 -102 31 -72Q48 -40 36 2Z" fill="${aura}" opacity=".6"/>
@@ -182,10 +184,15 @@ function person(t,x,y,sc=1,lk=0,md=null){
   else s+=t.fit?`<path d="M-5 -27V-2M5 -27V-2" stroke="${t.pc}" stroke-width="8.5"/>`:`<path d="M-6 -27V-2M6 -27V-2" stroke="${t.pc}" stroke-width="10"/>`;
   s+=t.flip?`<path d="M-10 0h8M2 0h8" stroke="${S}" stroke-width="3" stroke-linecap="round"/><path d="M-11 1h10M1 1h10" stroke="#3a6" stroke-width="2"/>`
     :`<path d="M-11 0h9M2 0h9" stroke="${t.shoe}" stroke-width="4.5" stroke-linecap="round"/>`;
-  const sh=t.fit?17:14;
-  s+=`<path d="M-${sh} -56L-${sh+4} -32M${sh} -56L${sh+4} -32" stroke="${armC}" stroke-width="${t.fit?6.5:7}" stroke-linecap="round"/>`;
-  if(t.fit&&t.top!=='jacket')s+=`<path d="M-${sh+2} -46L-${sh+4} -32M${sh+2} -46L${sh+4} -32" stroke="${S}" stroke-width="6" stroke-linecap="round"/>`;
-  s+=`<circle cx="-${sh+4}" cy="-31" r="3.2" fill="${S}"/><circle cx="${sh+4}" cy="-31" r="3.2" fill="${S}"/>`;
+  // 手臂；pose=-1 擋左、1 擋右、2 兩邊一起擋（手往外下方伸，遮住胯下）
+  const sh=t.fit?17:14,aw=t.fit?6.5:7;
+  for(const d of[-1,1]){
+    if(pose===2||pose===d)s+=`<path d="M${d*sh} -56L${d*(sh+14)} -45L${d*(sh+7)} -31" stroke="${armC}" stroke-width="${aw}" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="${d*(sh+7)}" cy="-30" r="3.8" fill="${S}"/>
+      <ellipse cx="${d*(sh+12)}" cy="-31" rx="5.5" ry="12" fill="#7fe3ff" opacity=".35" stroke="#bff3ff" stroke-width="1.3"/>`;
+    else{s+=`<path d="M${d*sh} -56L${d*(sh+4)} -32" stroke="${armC}" stroke-width="${aw}" stroke-linecap="round"/>`;
+      if(t.fit&&t.top!=='jacket')s+=`<path d="M${d*(sh+2)} -46L${d*(sh+4)} -32" stroke="${S}" stroke-width="6" stroke-linecap="round"/>`;
+      s+=`<circle cx="${d*(sh+4)}" cy="-31" r="3.2" fill="${S}"/>`}
+  }
   if(t.top==='tank')s+=`<path d="M-11 -57L-14 -50M11 -57L14 -50" stroke="${t.sc}" stroke-width="3"/>`;
   const torso=t.fit?'M-11 -24L-17 -56Q0 -63 17 -56L11 -24Z':'M-15 -24L-14 -57Q0 -63 14 -57L15 -24Z';
   s+=`<path d="${torso}" fill="${t.sc}" stroke="rgba(0,0,0,.55)" stroke-width="1.2"/>`;
@@ -228,44 +235,84 @@ function person(t,x,y,sc=1,lk=0,md=null){
   }
   if(aura)s+=`<path d="M-14 -76 L-24 -94 L-9 -86 L-7 -108 L1 -90 L9 -108 L11 -88 L24 -98 L15 -78 Q0 -84 -14 -76Z" fill="${aura}" stroke="rgba(0,0,0,.35)" stroke-width="1"/>`;
   if(sad)s+=`<path d="M-13 -80 A13 13 0 0 1 13 -80 L13 -74 L-13 -74Z" fill="#3a4bd8" opacity=".25"/>
-    <g stroke="#7f8cff" stroke-width="1.6" stroke-linecap="round"><path d="M-12 -104V-95M-4 -108V-98M4 -108V-98M12 -104V-95"/></g>
+    <g stroke="#7f8cff" stroke-width="1.6" stroke-linecap="round"><path d="M-8 -106V-95M0 -109V-97M8 -106V-95"/></g>
     <path d="M17 -86 q2 4 0 6 q-2 -2 0 -6Z" fill="#7fd4ff"/>`;
   s+=`</g>`;
   if(aura)s+=`<g class="spark" stroke="#fff" stroke-width="1.4" fill="none"><path d="M-30 -40 l5 -6 l-3 0 l5 -7"/><path d="M28 -60 l-5 -6 l3 0 l-5 -7"/></g>`;
   const glow=aura?` style="filter:drop-shadow(0 0 3px ${aura}) drop-shadow(0 0 9px ${aura})"`:'';
   return`<g transform="translate(${x} ${y}${sad?' ':''}) scale(${(sc*t.w).toFixed(3)} ${(sc*t.h*(sad?.97:1)).toFixed(3)})"${glow}>${s}</g>`;
 }
+/* 廁所外走廊（寫實版）：石材牆、嵌燈光暈、拋光地板倒影、男女入口內透出磁磚光 */
 function wcEnter(){
-  const door=(x,c,t,sym)=>`<rect x="${x-34}" y="70" width="68" height="132" fill="#0b0f12" stroke="#6e6656" stroke-width="5"/>
-    <rect x="${x-30}" y="74" width="60" height="128" fill="url(#dg)"/>
-    <rect x="${x-24}" y="34" width="48" height="28" rx="5" fill="${c}"/><text x="${x-6}" y="55" text-anchor="middle" font-size="18" font-weight="900" fill="#fff">${t}</text><text x="${x+12}" y="55" text-anchor="middle" font-size="16" font-weight="900" fill="#fff">${sym}</text>`;
-  return`<defs><linearGradient id="dg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#26343a"/><stop offset="1" stop-color="#0c1114"/></linearGradient>
-    <linearGradient id="wa" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#cfc7b4"/><stop offset="1" stop-color="#a99f88"/></linearGradient></defs>
-  <rect width="360" height="260" fill="url(#wa)"/><g stroke="#b8af99" stroke-width="1">${Array.from({length:13},(_,i)=>`<path d="M${i*30} 0V202"/>`).join('')}${Array.from({length:7},(_,i)=>`<path d="M0 ${i*30}H360"/>`).join('')}</g>
-  <rect y="202" width="360" height="58" fill="#5a5d61"/><path d="M0 202H360" stroke="#777b80" stroke-width="2"/>
-  ${door(105,'#2f6fd6','男','♂')}${door(255,'#d8436a','女','♀')}
-  <rect x="152" y="96" width="56" height="24" rx="4" fill="#1d2b4a"/><text x="180" y="113" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">廁所 WC</text>
-  <path d="M164 140h32M172 132l-8 8 8 8" stroke="#2f6fd6" stroke-width="4" fill="none" stroke-linecap="round"/>
+  const pict=(x,male)=>male?`<circle cx="${x}" cy="35" r="3.4" fill="#fff"/><path d="M${x-5} 40h10l-1 10h-2.5v8h-3v-8h-2.5z" fill="#fff"/>`
+    :`<circle cx="${x}" cy="35" r="3.4" fill="#fff"/><path d="M${x-2.5} 40h5l4.5 12h-3.5v6h-7v-6h-3.5z" fill="#fff"/>`;
+  const door=(x,c,t,male)=>`<rect x="${x-41}" y="66" width="82" height="137" fill="#4c4840"/>
+    <rect x="${x-35}" y="72" width="70" height="131" fill="url(#tp)"/><rect x="${x-35}" y="72" width="70" height="131" fill="url(#din)"/>
+    <rect x="${x-6}" y="96" width="41" height="107" fill="#0c1416" opacity=".55"/><path d="M${x-6} 96V203" stroke="#d6e6e8" stroke-opacity=".35" stroke-width="1.5"/>
+    <path d="M${x-35} 72h70l-7 7h-56z" fill="#000" opacity=".4"/><path d="M${x-35} 72v131l7 -5v-119z" fill="#000" opacity=".3"/>
+    <rect x="${x-27}" y="26" width="54" height="34" rx="5" fill="${c}" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>${pict(x-12,male)}
+    <text x="${x+11}" y="50" text-anchor="middle" font-size="17" font-weight="900" fill="#fff">${t}</text>`;
+  const doors=door(105,'#2f6fd6','男',1)+door(255,'#d8436a','女',0);
+  const lamp=x=>`<ellipse cx="${x}" cy="-2" rx="9" ry="3" fill="#fff8e6"/><path d="M${x-9} 0L${x-60} 200H${x+60}L${x+9} 0Z" fill="url(#cone)"/>`;
+  return`<defs><linearGradient id="din" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#eaffff" stop-opacity=".35"/><stop offset=".6" stop-color="#0d1517" stop-opacity=".25"/><stop offset="1" stop-color="#05090a" stop-opacity=".8"/></linearGradient>
+    <pattern id="tp" width="11" height="11" patternUnits="userSpaceOnUse"><rect width="11" height="11" fill="#a9c1c4"/><path d="M0 .5H11M.5 0V11" stroke="#7f989c" stroke-width="1"/></pattern>
+    <linearGradient id="wa" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#d9d1c0"/><stop offset="1" stop-color="#b8ad96"/></linearGradient>
+    <linearGradient id="ws" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#8b8273"/><stop offset="1" stop-color="#6d6556"/></linearGradient>
+    <linearGradient id="cone" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff4d6" stop-opacity=".22"/><stop offset="1" stop-color="#fff4d6" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fo" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#77746e"/><stop offset="1" stop-color="#3d3b38"/></linearGradient>
+    <clipPath id="flc"><rect x="-80" y="203" width="520" height="140"/></clipPath></defs>
+  <rect x="-80" y="-20" width="520" height="223" fill="url(#wa)"/>
+  <g stroke="#a89e88" stroke-width="1">${[-60,0,60,120,180,240,300,360,420].map(x=>`<path d="M${x} -20V140"/>`).join('')}<path d="M-80 40H440M-80 100H440"/></g>
+  <rect x="-80" y="140" width="520" height="63" fill="url(#ws)"/><path d="M-80 140H440" stroke="#e8e1d2" stroke-width="2"/><g stroke="#5c5548" stroke-width="1">${[-40,30,100,170,240,310,380].map(x=>`<path d="M${x} 140V203"/>`).join('')}</g>
+  <rect x="-80" y="-20" width="520" height="16" fill="#2b2824"/>${[30,180,330].map(lamp).join('')}
+  ${doors}
+  <path d="M180 -4V16" stroke="#555" stroke-width="2"/><rect x="146" y="16" width="68" height="26" rx="4" fill="#1d2b4a" stroke="rgba(255,255,255,.4)"/><text x="180" y="34" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">廁所 WC</text>
+  <path d="M164 58h32M172 50l-8 8 8 8" stroke="#2f6fd6" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <rect x="-80" y="203" width="520" height="140" fill="url(#fo)"/>
+  <g clip-path="url(#flc)"><g transform="translate(0 406) scale(1 -1)" opacity=".16">${doors}</g>
+    <g stroke="#000" stroke-opacity=".25">${Array.from({length:15},(_,i)=>{const x=-80+i*40;return`<path d="M${x} 203L${(180+(x-180)*2.6).toFixed(0)} 343"/>`}).join('')}${[214,232,262,310].map(y=>`<path d="M-80 ${y}H440"/>`).join('')}</g></g>
+  <path d="M-80 203H440" stroke="#2a2824" stroke-width="3"/>
+  <g transform="translate(20 203)"><rect x="-12" y="-34" width="24" height="34" rx="3" fill="#5f666b"/><rect x="-13" y="-37" width="26" height="5" rx="2" fill="#3a3f43"/></g>
+  <g transform="translate(338 203)"><path d="M-12 0L-15 -24H15L12 0Z" fill="#6b4b34"/>${[-50,-25,0,25,50].map(a=>`<path d="M0 -24Q${a*.5} -60 ${a*.9} -${62-Math.abs(a)*.3}" stroke="#3f7d3f" stroke-width="7" fill="none" stroke-linecap="round"/>`).join('')}</g>
   <g id="wcMe"></g>`;
 }
+/* 廁所內部（寫實版）：磁磚牆、頂燈光暈、壁掛式小便斗＋感應沖水管、透視地磚 */
+const roomDefs=`<linearGradient id="wl" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#405659"/><stop offset=".75" stop-color="#2c3c3e"/><stop offset="1" stop-color="#1f2b2d"/></linearGradient>
+  <radialGradient id="lt" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#e8fbff" stop-opacity=".3"/><stop offset="1" stop-color="#e8fbff" stop-opacity="0"/></radialGradient>
+  <linearGradient id="fg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#50565a"/><stop offset="1" stop-color="#202326"/></linearGradient>
+  <linearGradient id="ur" x1="0" x2="1"><stop offset="0" stop-color="#bfc9ce"/><stop offset=".42" stop-color="#fbfdfe"/><stop offset="1" stop-color="#c9d3d8"/></linearGradient>
+  <linearGradient id="ub" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#93a7b1"/><stop offset="1" stop-color="#dfe8ec"/></linearGradient>
+  <linearGradient id="cr" x1="0" x2="1"><stop offset="0" stop-color="#737c82"/><stop offset=".5" stop-color="#f4f7f9"/><stop offset="1" stop-color="#848d93"/></linearGradient>
+  <filter id="ab" x="-60%" y="-40%" width="220%" height="180%"><feGaussianBlur stdDeviation="2.6"/></filter><filter id="sf" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5"/></filter>`;
+function roomBg(){
+  const X0=-200,X1=760,W=X1-X0;let g='';
+  for(let x=X0;x<=X1;x+=20)g+=`<path d="M${x} -40V196"/>`;for(let y=0;y<=196;y+=20)g+=`<path d="M${X0} ${y}H${X1}"/>`;
+  let f='';for(let x=X0;x<=X1;x+=36)f+=`<path d="M${x} 202L${(180+(x-180)*2.4).toFixed(0)} 342"/>`;for(const y of[212,226,246,274,312])f+=`<path d="M${X0} ${y}H${X1}"/>`;
+  return`<rect x="${X0}" y="-40" width="${W}" height="242" fill="url(#wl)"/><g stroke="#4d686b" stroke-width=".8" opacity=".75">${g}</g>
+  <rect x="${X0}" y="150" width="${W}" height="46" fill="#000" opacity=".14"/><path d="M${X0} 150H${X1}" stroke="#5e7d80" stroke-width="1.5"/>
+  <ellipse cx="180" cy="0" rx="320" ry="175" fill="url(#lt)"/>
+  <rect x="${X0}" y="-40" width="${W}" height="52" fill="#0d1114"/><rect x="40" y="6" width="280" height="4" rx="2" fill="#eafaff"/><rect x="40" y="10" width="280" height="10" fill="#eafaff" opacity=".1"/>
+  <rect x="${X0}" y="196" width="${W}" height="6" fill="#161e20"/><rect x="${X0}" y="202" width="${W}" height="140" fill="url(#fg)"/>
+  <g stroke="#000" stroke-opacity=".24">${f}</g>`;
+}
+const urn=x=>`<path d="M${x-15} 108Q${x-23} 112 ${x-19} 130L${x-13} 166Q${x} 178 ${x+15} 166L${x+21} 130Q${x+25} 112 ${x+17} 108Z" fill="#000" opacity=".3" filter="url(#sf)"/>
+  <rect x="${x-2.5}" y="12" width="5" height="76" fill="url(#cr)"/><rect x="${x-8}" y="84" width="16" height="13" rx="3" fill="url(#cr)" stroke="#6d777d" stroke-width=".8"/><circle cx="${x}" cy="90.5" r="1.8" fill="#e33"/><rect x="${x-2}" y="97" width="4" height="7" fill="url(#cr)"/>
+  <path d="M${x-15} 104Q${x-20} 106 ${x-18} 122L${x-13} 156Q${x} 170 ${x+13} 156L${x+18} 122Q${x+20} 106 ${x+15} 104Z" fill="url(#ur)" stroke="#8d989f" stroke-width="1.3"/>
+  <path d="M${x-11} 112Q${x} 108 ${x+11} 112L${x+9} 148Q${x} 156 ${x-9} 148Z" fill="url(#ub)"/><ellipse cx="${x}" cy="149" rx="3.5" ry="1.4" fill="#5d6d76"/>
+  <ellipse cx="${x-7}" cy="122" rx="1.8" ry="10" fill="#fff" opacity=".55"/><rect x="${x-14}" y="204" width="28" height="34" fill="#fff" opacity=".04"/>`;
 let CROWD={};
 function wcDraw(occ,me){
-  let s=`<defs><linearGradient id="wl" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2a3a3c"/><stop offset="1" stop-color="#1a2426"/></linearGradient>
-    <filter id="ab" x="-60%" y="-40%" width="220%" height="180%"><feGaussianBlur stdDeviation="2.6"/></filter></defs>
-  <rect width="360" height="260" fill="url(#wl)"/><g stroke="#33494b" stroke-width="1">${Array.from({length:13},(_,i)=>`<path d="M${i*30} 0V200"/>`).join('')}${Array.from({length:7},(_,i)=>`<path d="M0 ${i*30}H360"/>`).join('')}</g>
-  <rect x="0" y="0" width="360" height="14" fill="#0d1114"/><rect x="60" y="4" width="240" height="4" rx="2" fill="#dff6ff"/>
-  <rect y="200" width="360" height="60" fill="#3a3d40"/><path d="M0 200H360" stroke="#55595e" stroke-width="2"/>`;
+  let s=`<defs>${roomDefs}</defs>`+roomBg();
   for(const i of SLOTS){const x=SX(i);
-    s+=`<g class="slot" data-u="${i}"><rect x="${x-16}" y="104" width="32" height="64" rx="13" fill="#e9eef1" stroke="#9aa5ad" stroke-width="2"/><ellipse cx="${x}" cy="132" rx="8" ry="14" fill="#c8dbe6"/><text x="${x}" y="94" text-anchor="middle" font-size="14" font-weight="800" fill="#9fb3b8">${i}</text>`;
+    s+=`<g class="slot" data-u="${i}">${urn(x)}`;
     if(occ.includes(i)){if(!CROWD[i])CROWD[i]=rndPerson();s+=`<g id="wp${i}">${person(CROWD[i],x,206,PS)}</g>`}
     else if(i===me)s+=`<g id="wp${i}">${person(ME,x,206,PS)}</g>`;
-    else if(me==null)s+=`<rect x="${x-24}" y="100" width="48" height="100" fill="transparent"/><rect x="${x-18}" y="176" width="36" height="20" rx="10" fill="none" stroke="#ffc21a" stroke-width="1.5"/><text x="${x}" y="191" text-anchor="middle" font-size="13" font-weight="800" fill="#ffc21a">空</text>`;
     s+=`</g>`;}
   $('wcSvg').innerHTML=s+`<g id="wcFx"></g>`;
 }
 /* 轉頭動畫：u=小便斗編號，dir=-1 看左、1 看右、0 看前 */
-const LOOK={},TURN={},MOOD={};
-const paint=(u,me)=>{const g=$('wp'+u);if(g)g.innerHTML=person(u===me?ME:CROWD[u],SX(u),206,PS,LOOK[u]||0,MOOD[u])};
+const LOOK={},TURN={},MOOD={},POSE={};
+const paint=(u,me)=>{const g=$('wp'+u);if(g)g.innerHTML=person(u===me?ME:CROWD[u],SX(u),206,PS,LOOK[u]||0,MOOD[u],POSE[u]||0)};
 function turn(u,dir,me,ms=260){
   const g=$('wp'+u);if(!g)return;const from=LOOK[u]||0,t0=performance.now(),id=(TURN[u]||0)+1;TURN[u]=id;
   const f=now=>{if(TURN[u]!==id||!g.isConnected)return;const p=Math.min(1,(now-t0)/ms),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
@@ -276,7 +323,7 @@ function turn(u,dir,me,ms=260){
 function mood(u,m,me,ms=0){MOOD[u]=m;paint(u,me);const id=(MOOD['_'+u]||0)+1;MOOD['_'+u]=id;if(ms)setTimeout(()=>{if(MOOD['_'+u]===id){delete MOOD[u];paint(u,me)}},ms)}
 /* 頭上的對話泡泡：u=小便斗編號 */
 function fx(map){
-  $('wcFx').innerHTML=Object.entries(map).map(([u,[t,c]])=>{const x=SX(+u);
+  const g=$('wcFx');if(!g)return;g.innerHTML=Object.entries(map).map(([u,[t,c]])=>{const x=SX(+u);
     return`<g transform="translate(${x} 52)"><rect x="-28" y="-18" width="56" height="30" rx="10" fill="${c}" stroke="#000" stroke-width="1.5"/><path d="M-5 12 L0 20 L5 12Z" fill="${c}"/><text y="4" text-anchor="middle" font-size="16" font-weight="900" fill="#111">${t}</text></g>`}).join('');
 }
 
@@ -288,68 +335,93 @@ const lvTxt=l=>TIER[l].n;
 const lvNow=()=>{const s=store.get('bdx_tsel',-1);return s>=0?s:lvOf(store.get('bdx_xp',0))};
 const rndTier=()=>{const r=Math.random();return r<.45?0:r<.8?1:2};
 function addXp(n){store.set('bdx_xp',Math.max(0,store.get('bdx_xp',0)+n))}
-function urinal(people,me){
-  const nbs=[me-1,me+1].filter(x=>people.includes(x)),DUR=21000,WIN=1000;
-  const lv0=lvNow(),nlv={},ev={},peeked={};let xp=0;
-  nbs.forEach(u=>{nlv[u]=rndTier();ev[u]={at:1200+Math.random()*3500,st:'idle',n:0}});
-  const next=(u,t)=>{const e=ev[u];e.n++;const at=t+3500+Math.random()*4000;if(e.n<4&&at<DUR-2200){e.at=at;e.st='idle'}};
+function urinal(){
+  const me=ME_U,nbs=NBS,DUR=30000,WIN=1000;
+  const lv0=lvNow(),nlv={},ev={},done={},hcd={},cd={};let xp=0,endAt=DUR,lastBlk=null;
+  for(const k in LOOK)delete LOOK[k];for(const k in MOOD)delete MOOD[k];for(const k in POSE)delete POSE[k];
+  nbs.forEach(u=>{nlv[u]=rndTier();ev[u]={at:1600+Math.random()*3200,st:'idle'}});
+  const other=u=>nbs.find(v=>v!==u);
   const side=u=>u<me?'左邊':'右邊';
-  for(const k in LOOK)delete LOOK[k];for(const k in MOOD)delete MOOD[k];
-  // 比等級：贏的人賽亞人發光，輸的人低落
-  const duel=u=>{const d=lv0-nlv[u];G.stats[d>0?'win':d<0?'lose':'tie']++;if(d>0){mood(me,{aura:TIER[lv0].c},me);mood(u,'sad',me)}else if(d<0){mood(u,{aura:TIER[nlv[u]].c},me);mood(me,'sad',me)}return d};
-  const look=(u,dir,back)=>{turn(u,dir,me);if(back)setTimeout(()=>turn(u,0,me,380),back)};
   const toMe=u=>Math.sign(me-u),toU=u=>Math.sign(u-me);
-  const has=u=>nbs.includes(u),btn=(u,k)=>`<button class="gb" style="margin:0;padding:8px 4px;gap:6px" data-p="${u}" data-key="${k}" ${has(u)?'':'disabled'}><span class="key">${k}</span>看${u<me?'左':'右'}</button>`,
-    bb=(u,k)=>`<button class="gb" style="margin:0;padding:8px 4px;gap:6px;border-color:var(--cyan)" data-b="${u}" data-key="${k}" ${has(u)?'':'disabled'}><span class="key">${k}</span>擋${u<me?'左':'右'}</button>`;
-  wp(`<div class="note" id="uMsg">${nbs.length?['旁邊有人…眼睛看前面。','左右夾擊，空氣凝結。'][nbs.length-1]+'小心有人偷看你！':'左右都沒人，完美。'}</div>
+  const look=(u,dir,back)=>{turn(u,dir,me);if(back)setTimeout(()=>turn(u,0,me,380),back)};
+  // 比等級：贏的人賽亞人發光（鐵／銀／金），輸的人三條線
+  const duel=u=>{const d=lv0-nlv[u];G.stats[d>0?'win':d<0?'lose':'tie']++;if(d>0){mood(me,{aura:TIER[lv0].c},me);mood(u,'sad',me)}else if(d<0){mood(u,{aura:TIER[nlv[u]].c},me);mood(me,'sad',me)}xp+=d>0?2:d===0?1:-1;return d};
+  const verdict=(u,d)=>d>0?`對方是 <b style="color:${TIER[nlv[u]].c}">${lvTxt(nlv[u])}</b>，你的${TIER[lv0].n}贏了，全身發光！（自信 +2）`:d<0?`對方是 <b style="color:${TIER[nlv[u]].c}">${lvTxt(nlv[u])}</b>，對方發光…你輸了（自信 −1）`:`對方也是 ${lvTxt(nlv[u])}，旗鼓相當（自信 +1）`;
+  const B=(k,u,kind,label)=>`<button class="gb" style="margin:0;padding:8px 4px;gap:6px${kind==='b'?';border-color:var(--cyan)':''}" data-${kind}="${u}" data-key="${k}"><span class="key">${k}</span>${label}</button>`;
+  wp(`<div class="note" id="uMsg">左右都來了人…眼睛看前面，小心被偷看！</div>
     <div class="bar"><i id="uB"></i></div>
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${btn(me-1,'Q')}${bb(me-1,'A')}${bb(me+1,'D')}${btn(me+1,'E')}</div><button hidden id="uAny" data-key="SPACE"></button>
-    <p class="dim" style="margin:8px 0 0">你的等級：<b style="color:${TIER[lv0].c}">${lvTxt(lv0)}</b> · 哪邊 👀 就按那邊的「擋」；偷看別人可能被抓包</p>`);
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${B('Q',2,'p','看左')}${B('A',2,'b','擋左')}${B('D',4,'b','擋右')}${B('E',4,'p','看右')}</div>
+    <p class="dim" style="margin:8px 0 0">你的等級：<b style="color:${TIER[lv0].c}">${lvTxt(lv0)}</b> · 哪邊 👀 就擋哪邊，兩邊一起看就 A＋D 一起擋；偷看別人有 70% 會被擋</p>`);
   const msg=(h,bad)=>{const m=$('uMsg');m.innerHTML=h;m.classList.toggle('bad',!!bad)};
   const bub={};const redraw=()=>fx(bub);
-  // 1 秒反應：警示＋倒數條；沒擋到就播「被看光」動畫
-  const box=$('wcBox'),al=$('uAlert'),stp=$('uStamp'),bB=u=>$('wcPanel').querySelector('[data-b="'+u+'"]'),peeking=()=>nbs.filter(u=>ev[u]&&ev[u].st==='peek');
-  const alarm=u=>{const p=peeking();al.innerHTML=`👀 ${p.length>1?'兩邊同時':side(u)}在偷看！1 秒內擋${p.length>1?'左右':side(u)[0]}<i></i>`;al.classList.add('on');box.classList.add('danger');const b=bB(u);if(b)b.classList.add('hot');try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}};
+  const clr=(u,ms=1200)=>setTimeout(()=>{delete bub[u];redraw()},ms);
+  const box=$('wcBox'),al=$('uAlert'),stp=$('uStamp'),bB=u=>$('wcPanel').querySelector('[data-b="'+u+'"]'),peeking=()=>nbs.filter(u=>ev[u].st==='peek');
+  const alarm=()=>{const p=peeking();if(!p.length)return;al.innerHTML=`👀 ${p.length>1?'兩邊同時':side(p[0])}在偷看！1 秒內擋${p.length>1?'左＋右':side(p[0])[0]}<i></i>`;al.classList.remove('on');void al.offsetWidth;al.classList.add('on');box.classList.add('danger');p.forEach(u=>{const b=bB(u);if(b)b.classList.add('hot')});try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}};
   const calm=u=>{const b=bB(u);if(b)b.classList.remove('hot');if(peeking().length)return;al.classList.remove('on');box.classList.remove('danger')};
   const stamp=(t,ok)=>{stp.textContent=t;stp.className='ustamp'+(ok?' ok':'');void stp.offsetWidth;stp.classList.add('on');setTimeout(()=>stp.classList.remove('on'),2200)};
   const lean=(u,on)=>{const g=$('wp'+u);if(!g)return;g.style.transition='transform .22s ease';g.style.transformBox='fill-box';g.style.transformOrigin='50% 100%';g.style.transform=on?`translate(${toMe(u)*16}px,0) rotate(${toMe(u)*10}deg)`:''};
-  const exposed=u=>{G.stats.exposed++;lean(u,1);box.classList.remove('flash');void box.offsetWidth;box.classList.add('flash');
-    const sv=$('wcSvg');sv.style.transformOrigin=`${(SX(me)+SX(u))/2/360*100}% 75%`;sv.style.transform='scale(1.55)';stamp('被看光了！');
-    setTimeout(()=>{lean(u,0);sv.style.transform=''},2600)};
-  // 點畫面：點在自己左邊擋左、右邊擋右（只有一邊在看就擋那邊）
-  $('wcSvg').onpointerdown=e=>{const p=peeking();if(!p.length)return;e.preventDefault();let u=p[0];
-    if(p.length>1){const sv=$('wcSvg'),pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const x=pt.matrixTransform(sv.getScreenCTM().inverse()).x;u=x<SX(me)?me-1:me+1}blk(u)};
-  let blk=()=>{};
-  const clr=(u,ms=1200)=>setTimeout(()=>{delete bub[u];redraw()},ms);
+  const zoom=u=>{const sv=$('wcSvg');sv.style.transformOrigin=`${(SX(me)+SX(u))/2/360*100}% 75%`;sv.style.transform='scale(1.55)';setTimeout(()=>sv.style.transform='',2600)};
+  const exposed=u=>{G.stats.exposed++;lean(u,1);box.classList.remove('flash');void box.offsetWidth;box.classList.add('flash');zoom(u);stamp('被看光了！');setTimeout(()=>lean(u,0),2600)};
+  // 主角擋的姿勢：一邊或兩邊同時
+  const guard={};
+  const guardPaint=()=>{const n=performance.now(),L=(guard[-1]||0)>n,R=(guard[1]||0)>n;POSE[me]=L&&R?2:L?-1:R?1:0;paint(me,me)};
+  const guardOn=d=>{guard[d]=performance.now()+750;guardPaint();setTimeout(guardPaint,770)};
+  // 那一側比完：按鈕反灰、那一側結束
+  let t0=0,fin=false;
+  const lock=u=>{done[u]=1;ev[u].st='over';calm(u);
+    $('wcPanel').querySelectorAll(`[data-p="${u}"],[data-b="${u}"]`).forEach(b=>{b.disabled=true;b.classList.remove('hot')});
+    if(nbs.every(v=>done[v]))endAt=Math.min(endAt,performance.now()-t0+2800)};
+  const startPeek=(u,t)=>{const e=ev[u];e.st='peek';e.t=t;turn(u,toMe(u),me,120);bub[u]=['👀','#ffd23f'];redraw();alarm();
+    const p=peeking();msg(p.length>1?'⚠ 兩邊同時在偷看！A＋D 一起擋（或兩指點左右兩側）':`⚠ ${side(u)}在偷看你！1 秒內按「擋${side(u)[0]}」（或點那一側的畫面）`,1)};
+  let blk=()=>{},pk=()=>{};
+  // 點畫面：點自己左邊擋左、右邊擋右
+  $('wcSvg').onpointerdown=e=>{if(fin||!peeking().length)return;e.preventDefault();const sv=$('wcSvg'),pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+    const x=pt.matrixTransform(sv.getScreenCTM().inverse()).x;blk(x<SX(me)?me-1:me+1)};
   return new Promise(res=>{
-    const t0=performance.now();let cool=0,fin=false;
-    const cd={};
+    t0=performance.now();
     blk=u=>{
-      const t=performance.now()-t0;if(t<(cd[u]||0))return;cd[u]=t+350;
-      if(ev[u]&&ev[u].st==='peek'){const rt=(t-ev[u].t)/1000;ev[u].st='done';next(u,t);calm(u);xp+=1;look(u,0);look(me,toU(u),700);G.stats.block++;bub[u]=['🛡','#7fe3ff'];bub[me]=['擋！','#7fe3ff'];redraw();clr(u);clr(me);stamp(`擋住！${rt.toFixed(2)}s`,1);msg(`🛡 ${rt.toFixed(2)} 秒擋住 ${u} 號的視線！自信 +1`)}
-      else{bub[me]=['…','#ccc'];redraw();clr(me,500);msg(`（對著${side(u)}的空氣擋了一下）`)}
+      if(fin||done[u])return;const t=performance.now()-t0;if(t<(cd[u]||0))return;cd[u]=t+300;
+      guardOn(toU(u));const e=ev[u];
+      if(e.st==='peek'){
+        const rt=(t-e.t)/1000;e.st='idle';e.at=t+2400+Math.random()*3200;calm(u);xp+=1;look(u,0);G.stats.block++;
+        bub[u]=['🛡','#7fe3ff'];clr(u);
+        const dbl=lastBlk&&lastBlk.u===other(u)&&t-lastBlk.t<1000;lastBlk={u,t};
+        if(dbl){bub[me]=['雙擋！','#7fe3ff'];stamp('雙擋！',1);msg('🛡🛡 左右同時擋住！一個都看不到（自信 +1）')}
+        else{bub[me]=['擋！','#7fe3ff'];stamp(`擋住！${rt.toFixed(2)}s`,1);msg(`🛡 ${rt.toFixed(2)} 秒擋住${side(u)}的視線！（自信 +1）`)}
+        redraw();clr(me);
+      }else{bub[me]=['…','#ccc'];redraw();clr(me,500);msg(`（對著${side(u)}的空氣擋了一下）`)}
+    };
+    pk=u=>{
+      if(fin||done[u])return;const t=performance.now()-t0;if(t<(hcd[u]||0))return;hcd[u]=t+1600;G.stats.peek++;
+      const e=ev[u];look(me,toU(u),1300);
+      if(e.st==='peek'){// 四目相交：互相看光，直接比
+        bub[u]=['😳','#ff9f9f'];bub[me]=['😳','#ff9f9f'];redraw();clr(u,3000);clr(me,3000);zoom(u);
+        const d=duel(u);msg(`四目相交！互相看光…${verdict(u,d)}`,d<0);lock(u);return}
+      e.st='busy';bub[me]=['👀','#ffd23f'];redraw();
+      setTimeout(()=>{
+        if(fin||done[u])return;
+        if(Math.random()<.7){// 對方 70% 擋下
+          POSE[u]=toMe(u);paint(u,me);look(u,toMe(u),900);setTimeout(()=>{delete POSE[u];paint(u,me)},900);
+          bub[u]=['🛡','#7fe3ff'];bub[me]=['😅','#ffd23f'];redraw();clr(u,1400);clr(me,1400);
+          msg(`被${side(u)}擋下來了！等一下再找機會`,1);e.st='idle';e.at=performance.now()-t0+1800+Math.random()*2600;
+        }else{
+          bub[me]=['👀','#ffd23f'];redraw();clr(me,2500);zoom(u);stamp('偷看成功！',1);
+          const d=duel(u);msg(`偷看成功！${verdict(u,d)}`,d<0);lock(u);
+        }
+      },260);
     };
     $('wcPanel').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>blk(+b.dataset.b));
-    $('uAny').onclick=()=>{const p=peeking();if(p.length)blk(p[0])};
-    $('wcPanel').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{
-      const u=+b.dataset.p;if(peeked[u])return;peeked[u]=1;b.disabled=true;G.stats.peek++;
-      const e=ev[u];look(me,toU(u),3000);
-      if(e&&e.st==='peek'){e.st='done';next(u,performance.now()-t0);calm(u);xp-=1;look(u,toMe(u),3000);bub[u]=['😳','#ff9f9f'];bub[me]=['😳','#ff9f9f'];redraw();clr(u,3500);clr(me,3500);
-        return msg(`四目相交…和 ${u} 號同時偷看，超尷尬（自信 −1）`,1)}
-      if(Math.random()<.3){xp-=1;setTimeout(()=>look(u,toMe(u),2800),250);bub[u]=['💢','#ff9f9f'];bub[me]=['😅','#ffd23f'];redraw();clr(u,3500);clr(me,3500);
-        return msg(`被 ${u} 號抓包！對方瞪你一眼（自信 −1）`,1)}
-      const d=duel(u);xp+=d>0?2:d===0?1:-1;bub[me]=['👀','#ffd23f'];redraw();clr(me,2500);
-      msg(`偷看成功：${u} 號是 <b style="color:${TIER[nlv[u]].c}">${lvTxt(nlv[u])}</b>。${d>0?'你贏了，全身發光！自信 +2':d===0?'平手，自信 +1':'輸了…對方發光了，自信 −1'}`,d<0);
-    });
+    $('wcPanel').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>pk(+b.dataset.p));
     const f=now=>{
       if(fin)return;const t=now-t0;$('uB').style.width=Math.min(100,t/DUR*100)+'%';
-      for(const u of nbs){const e=ev[u];if(!e)continue;
-        if(e.st==='idle'&&t>=e.at){e.st='peek';e.t=t;turn(u,toMe(u),me,120);bub[u]=['👀','#ffd23f'];redraw();alarm(u);msg(`⚠ ${u} 號在偷看你！1 秒內按「擋${side(u)[0]}」（或點那一邊的畫面）`,1)}
-        else if(e.st==='peek'&&t-e.t>WIN){e.st='done';next(u,t);calm(u);exposed(u);const d=duel(u);setTimeout(()=>turn(u,0,me,380),2600);xp+=d>0?2:d===0?1:-1;
+      for(const u of nbs){const e=ev[u];if(done[u])continue;
+        if(e.st==='idle'&&t>=e.at){startPeek(u,t);const o=other(u);if(!done[o]&&ev[o].st==='idle'&&Math.random()<.4)startPeek(o,t)}
+        else if(e.st==='peek'&&t-e.t>WIN){// 沒擋到：被看光，直接比
+          exposed(u);setTimeout(()=>turn(u,0,me,380),2600);const d=duel(u);
           bub[u]=[d>0?'😞':d<0?'😤':'😐','#fff'];redraw();clr(u,3500);
-          msg(d>0?`${u} 號偷看後默默低下頭…你的${TIER[lv0].n}發光了！（自信 +2）`:d<0?`${u} 號是${TIER[nlv[u]].n}，整個人發光…你輸了（自信 −1）`:`${u} 號看了一眼，旗鼓相當（自信 +1）`,d<0)}}
-      if(t<DUR+400)return requestAnimationFrame(f);
-      fin=true;fx({});al.classList.remove('on');box.classList.remove('danger');$('wcSvg').onpointerdown=null;G.xp=xp;addXp(xp);const lv1=lvNow();if(lv1>lv0){mood(me,{aura:TIER[lv1].c},me)}
+          msg(`${side(u)}看光你了！${verdict(u,d)}`,d<0);lock(u)}}
+      if(t<endAt)return requestAnimationFrame(f);
+      fin=true;fx({});al.classList.remove('on');box.classList.remove('danger');$('wcSvg').onpointerdown=null;G.xp=xp;addXp(xp);const lv1=lvNow();if(lv1>lv0)mood(me,{aura:TIER[lv1].c},me);
       msg(`尿完了。這次自信 ${xp>=0?'+':''}${xp}${lv1>lv0?` · <b style="color:var(--amber)">升級！${lvTxt(lv1)}</b>`:lv1<lv0?` · 降級：${lvTxt(lv1)}`:''}`,lv1<lv0);
       $('wcPanel').querySelectorAll('button').forEach(b=>b.disabled=true);
       setTimeout(()=>res(true),1600);
@@ -392,7 +464,7 @@ function runShots(list,loop){
 const stopShots=()=>{ANIM++};
 
 /* 主角正面半身（原創銀髮角色）：ex='calm' 平常、'urge' 尿急皺眉、'relief' 放鬆 */
-function heroFront(ex,x,y,k,tilt=0){
+function heroFront(ex,x,y,k,tilt=0,eye=0){
   const S=ME.skin,H='#d3d6d9',Hd='#9ea3a8',J=ME.sc,Jd='#c9b893',B='#55595f';
   let s=`<path d="M-82 150Q-80 72 -46 57L-15 46H15L46 57Q80 72 82 150Z" fill="${J}" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/>
     <path d="M-17 46Q0 57 17 46L15 150H-15Z" fill="#f7f7f5"/>
@@ -417,6 +489,14 @@ function heroFront(ex,x,y,k,tilt=0){
       <rect x="-9" y="16" width="18" height="7" rx="2" fill="#fff" stroke="#6a3434" stroke-width="1.2"/><path d="M-3 16V23M3 16V23M-9 19.5H9" stroke="#c9c9c9" stroke-width=".8"/>
       <path d="M31 -26q4 7 0 10q-4 -3 0 -10ZM-33 -14q3 5 0 7q-3 -2 0 -7Z" fill="#8fd8ff" stroke="#3a9bd0" stroke-width=".6"/>
       <g stroke="#7f8cff" stroke-width="1.4" opacity=".7"><path d="M-14 -36V-30M-6 -38V-31M2 -38V-31M10 -36V-30"/></g>`;
+  }else if(ex==='wary'){// 皺眉、眼睛往旁邊瞄（eye：-1 左、1 右）
+    const e2=(eye*2.4).toFixed(2);
+    s+=`<path d="M-21 -15L-6 -11M6 -11L21 -15" stroke="${B}" stroke-width="3" stroke-linecap="round"/><path d="M-2 -14V-8M2 -14V-8" stroke="rgba(0,0,0,.28)" stroke-width="1"/>
+      <ellipse cx="-12" cy="-4" rx="4.8" ry="2.6" fill="#fff"/><ellipse cx="12" cy="-4" rx="4.8" ry="2.6" fill="#fff"/>
+      <circle cx="-12" cy="-4" r="2.2" fill="#2a1f1a" transform="translate(${e2} 0)"/><circle cx="12" cy="-4" r="2.2" fill="#2a1f1a" transform="translate(${e2} 0)"/>
+      <path d="M-17 -6Q-12 -7.5 -7 -6M7 -6Q12 -7.5 17 -6" stroke="#2a1f1a" stroke-width="1.6" fill="none"/>
+      <path d="M-8 20Q0 17 8 20" stroke="#6a3434" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <path d="M31 -26q4 7 0 10q-4 -3 0 -10Z" fill="#8fd8ff" stroke="#3a9bd0" stroke-width=".6"/>`;
   }else if(ex==='relief'){
     s+=`<path d="M-21 -17Q-13 -21 -5 -18M5 -18Q13 -21 21 -17" stroke="${B}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
       <path d="M-17 -5Q-12 -1 -7 -5M7 -5Q12 -1 17 -5" stroke="#2a1f1a" stroke-width="2" fill="none" stroke-linecap="round"/>
@@ -445,6 +525,108 @@ const sceneFront=()=>`<defs><linearGradient id="fw" x1="0" x2="0" y1="0" y2="1">
 const urinalRim=`<rect x="112" y="232" width="136" height="44" rx="20" fill="#e9eef1" stroke="#9aa5ad" stroke-width="2"/><rect x="128" y="240" width="104" height="10" rx="5" fill="#c8dbe6"/>
   <rect x="24" y="120" width="30" height="160" rx="6" fill="#cfd7db" opacity=".9"/><rect x="306" y="120" width="30" height="160" rx="6" fill="#cfd7db" opacity=".9"/>`;
 
+/* 陌生人正面半身：服裝跟背面一致（rndPerson），臉用 FACES 十種臉型模組；ex='neutral' 或 'smirk' 奸笑 */
+const FACES=[
+  {jaw:'round',eye:'dot',brow:'thick',nose:'ball',x:'stache'},
+  {jaw:'long',eye:'slit',brow:'thin',nose:'long',x:'goatee'},
+  {jaw:'square',eye:'dot',brow:'uni',nose:'ball',x:'stubble'},
+  {jaw:'oval',eye:'glasses',brow:'thin',nose:'small',x:''},
+  {jaw:'chub',eye:'dot',brow:'thick',nose:'ball',x:'chin'},
+  {jaw:'square',eye:'shades',brow:'thick',nose:'small',x:'stubble'},
+  {jaw:'round',eye:'big',brow:'thick',nose:'big',x:'beard'},
+  {jaw:'long',eye:'slit',brow:'thin',nose:'long',x:'scar'},
+  {jaw:'oval',eye:'big',brow:'arch',nose:'big',x:'mole'},
+  {jaw:'pointy',eye:'dot',brow:'arch',nose:'small',x:'pencil'},
+];
+const JAW={round:'M-28 -8Q-28 24 -14 33Q0 40 14 33Q28 24 28 -8Q28 -38 0 -39Q-28 -38 -28 -8Z',
+  long:'M-24 -10Q-25 26 -12 40Q0 47 12 40Q25 26 24 -10Q24 -40 0 -41Q-24 -40 -24 -10Z',
+  square:'M-28 -10L-27 22Q-24 34 -10 37H10Q24 34 27 22L28 -10Q28 -38 0 -39Q-28 -38 -28 -10Z',
+  oval:'M-26 -10Q-26 22 -13 33Q0 41 13 33Q26 22 26 -10Q26 -38 0 -39Q-26 -38 -26 -10Z',
+  chub:'M-31 -6Q-33 26 -16 35Q0 42 16 35Q33 26 31 -6Q30 -38 0 -39Q-30 -38 -31 -6Z',
+  pointy:'M-25 -10Q-24 18 -8 36Q0 44 8 36Q24 18 25 -10Q25 -38 0 -39Q-25 -38 -25 -10Z'};
+function strangerFront(t,ex,x,y,k,eye=0){
+  const F=FACES[t.face||0],S=t.skin,H=t.hair==='gray'?'#a9a9ad':t.hc,sm=ex==='smirk',dk='#1d1410',body=t.top==='tank'?S:t.sc;
+  let s=`<path d="M-84 150Q-82 74 -48 58L-14 46H14L48 58Q82 74 84 150Z" fill="${body}" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/>`;
+  if(t.top==='tank')s+=`<path d="M-34 150Q-36 92 -24 54L-13 52Q-10 70 0 72Q10 70 13 52L24 54Q36 92 34 150Z" fill="${t.sc}" stroke="rgba(0,0,0,.3)"/>`;
+  if(t.top==='stripe')s+=`<g stroke="${t.sc2}" stroke-width="8">${[82,104,126,146].map(v=>{const w=60+(v-70)*.3;return`<path d="M${-w} ${v}H${w}"/>`}).join('')}</g>`;
+  if(t.top==='check')s+=`<g stroke="${t.sc2}" stroke-width="3" opacity=".6">${[80,100,120,140].map(v=>{const w=58+(v-70)*.3;return`<path d="M${-w} ${v}H${w}"/>`}).join('')}${[-44,-22,22,44].map(v=>`<path d="M${v} 62V150"/>`).join('')}</g>`;
+  if(t.top==='vest')s+=`<path d="M-80 150Q-78 80 -48 60L-22 54L-24 150ZM80 150Q78 80 48 60L22 54L24 150Z" fill="#ff7a1a"/><path d="M-78 112H-24M24 112H78M-80 126H-24M24 126H80" stroke="#e8ff5a" stroke-width="5"/>`;
+  if(t.top==='hood')s+=`<path d="M-36 58Q0 82 36 58Q32 40 0 38Q-32 40 -36 58Z" fill="${t.sc}" stroke="rgba(0,0,0,.4)" stroke-width="1.2"/><path d="M-8 66V96M8 66V96" stroke="#eee" stroke-width="2"/>`;
+  s+=`<path d="M-11 20V45Q0 52 11 45V20Z" fill="${S}"/><path d="M-11 31Q0 38 11 31" stroke="rgba(0,0,0,.12)" stroke-width="4" fill="none"/>`;
+  if(t.top!=='hood'&&t.top!=='tank')s+=`<path d="M-15 46Q0 58 15 46" stroke="rgba(0,0,0,.3)" stroke-width="3" fill="none"/>`;
+  if(t.bag)s+=`<path d="M-42 60L36 150" stroke="#2b2f36" stroke-width="7"/>`;
+  s+=`<g transform="rotate(${(eye*3).toFixed(1)} 0 30)">`;
+  if(t.hair==='long')s+=`<path d="M-31 -12Q-34 -42 0 -47Q34 -42 31 -12L30 38Q16 46 0 46Q-16 46 -30 38Z" fill="${H}"/>`;
+  s+=`<ellipse cx="-27" cy="1" rx="5" ry="9" fill="${S}" stroke="rgba(0,0,0,.25)"/><ellipse cx="27" cy="1" rx="5" ry="9" fill="${S}" stroke="rgba(0,0,0,.25)"/>
+    <path d="${JAW[F.jaw]}" fill="${S}" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/>`;
+  if(F.x==='stubble')s+=`<path d="M-26 6Q-24 30 -10 36Q0 40 10 36Q24 30 26 6Q16 20 0 20Q-16 20 -26 6Z" fill="${H}" opacity=".22"/>`;
+  if(F.x==='beard')s+=`<path d="M-27 0Q-27 32 -12 41Q0 48 12 41Q27 32 27 0Q22 22 10 16Q0 14 -10 16Q-22 22 -27 0Z" fill="${H}"/>`;
+  if(F.x==='chin')s+=`<path d="M-13 38Q0 45 13 38" stroke="rgba(0,0,0,.25)" stroke-width="1.4" fill="none"/>`;
+  // 頭髮（正面）
+  const top='M-28 -12Q-31 -36 -14 -45Q0 -51 16 -46Q32 -38 28 -12Q27 -26 15 -31Q2 -34 -10 -30Q-24 -27 -28 -12Z';
+  switch(t.hair){
+    case'bald':s+=`<ellipse cx="-8" cy="-30" rx="7" ry="3.4" fill="#fff" opacity=".35"/><path d="M-28 -6Q-29 -14 -27 -20M28 -6Q29 -14 27 -20" stroke="${H}" stroke-width="3"/>`;break;
+    case'buzz':s+=`<path d="${top}" fill="${H}" opacity=".45"/>`;break;
+    case'cap':s+=`<path d="M-29 -14Q-30 -47 0 -49Q30 -47 29 -14Z" fill="${t.cap}"/><path d="M-31 -14Q0 -22 31 -14Q35 -7 22 -6Q0 -11 -22 -6Q-35 -7 -31 -14Z" fill="${t.cap}" stroke="rgba(0,0,0,.35)"/><path d="M-31 -14Q0 -22 31 -14Q35 -7 22 -6Q0 -11 -22 -6Q-35 -7 -31 -14Z" fill="#000" opacity=".2"/>`;break;
+    case'beanie':s+=`<path d="M-30 -12Q-31 -51 0 -52Q31 -51 30 -12Z" fill="${t.cap}"/><path d="M-31 -21H31V-10H-31Z" fill="${t.cap}" stroke="rgba(0,0,0,.3)"/><circle cx="0" cy="-53" r="5" fill="${t.cap}"/>`;break;
+    case'helmet':s+=`<path d="M-31 -10Q-32 -53 0 -54Q32 -53 31 -10Z" fill="${t.cap}" stroke="#000" stroke-width="1.2"/><path d="M-28 -6Q-24 32 0 38Q24 32 28 -6" stroke="#222" stroke-width="2" fill="none"/>`;break;
+    default:s+=`<path d="${top}" fill="${H}"/>`;
+  }
+  // 奸笑：上半臉壓暗
+  if(sm)s+=`<path d="M-28 -12Q-28 -40 0 -41Q28 -40 28 -12Q14 0 0 -1Q-14 0 -28 -12Z" fill="#2a0a3a" opacity=".3"/>`;
+  // 眉毛（奸笑：一邊壓低、一邊挑高）
+  const bw={thick:3.6,thin:1.8,uni:3.2,arch:2.4}[F.brow],ar=F.brow==='arch'?3:0;
+  const brow=d=>{const raise=sm&&d>0,low=sm&&d<0,iy=low?-10:raise?-17:-16,oy=raise?-21:-15,my=(raise?-25:low?-14:-20)-ar;return`M${d*21} ${oy}Q${d*13} ${my} ${d*5} ${iy}`};
+  s+=`<path d="${brow(-1)} ${brow(1)}" stroke="${H}" stroke-width="${bw}" fill="none" stroke-linecap="round"/>`;
+  if(F.brow==='uni')s+=`<path d="M-5 ${sm?-10:-16}L5 ${sm?-17:-16}" stroke="${H}" stroke-width="${bw}"/>`;
+  // 眼睛
+  const ex2=eye*2.2;
+  if(F.eye==='shades'){s+=`<path d="M-22 -9H-3V-3Q-4 4 -12 4Q-21 4 -22 -3ZM3 -9H22V-3Q21 4 12 4Q4 4 3 -3Z" fill="#111" stroke="#000"/><path d="M-3 -7H3" stroke="#111" stroke-width="2"/><path d="M-18 -6L-12 -6M7 -6L13 -6" stroke="#fff" stroke-width="1.6" opacity=".6"/>`}
+  else for(const d of[-1,1]){const cx=d*11.5;
+    if(sm){s+=`<path d="M${cx-5.5} -4Q${cx} 0 ${cx+5.5} -4Z" fill="#fff"/><circle cx="${cx+ex2}" cy="-3.4" r="1.9" fill="${dk}"/><path d="M${cx-6} -4.5Q${cx} ${d>0?-7:-6} ${cx+6} -4" stroke="${dk}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`}
+    else if(F.eye==='slit')s+=`<path d="M${cx-5} -4H${cx+5}" stroke="${dk}" stroke-width="2.2" stroke-linecap="round"/>`;
+    else if(F.eye==='dot')s+=`<circle cx="${cx+ex2*.6}" cy="-4" r="2.5" fill="${dk}"/>`;
+    else s+=`<ellipse cx="${cx}" cy="-4" rx="5" ry="3.4" fill="#fff"/><circle cx="${cx+ex2}" cy="-4" r="2.4" fill="${dk}"/>`;
+    if(F.eye==='glasses')s+=`<circle cx="${cx}" cy="-4" r="8" fill="#bfe3ff" fill-opacity=".15" stroke="#222" stroke-width="1.8"/>`}
+  if(F.eye==='glasses')s+=`<path d="M-3.5 -5Q0 -7 3.5 -5M-19.5 -5L-27 -7M19.5 -5L27 -7" stroke="#222" stroke-width="1.6" fill="none"/>`;
+  if(sm)s+=`<path d="M19 -15l1.2 3.4 3.4 1.2 -3.4 1.2 -1.2 3.4 -1.2 -3.4 -3.4 -1.2 3.4 -1.2Z" fill="#fff"/>`;
+  // 鼻子
+  s+={ball:`<path d="M-3 4Q-7 10 -2 12Q0 13 2 12Q7 10 3 4" stroke="rgba(0,0,0,.35)" stroke-width="1.3" fill="none"/>`,
+    long:`<path d="M-1 -8Q-2 6 -4 11Q0 13 4 11" stroke="rgba(0,0,0,.35)" stroke-width="1.3" fill="none"/>`,
+    small:`<path d="M-2.5 8Q0 10.5 2.5 8" stroke="rgba(0,0,0,.4)" stroke-width="1.3" fill="none"/>`,
+    big:`<ellipse cx="0" cy="7" rx="6.5" ry="5.5" fill="rgba(0,0,0,.07)" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/>`}[F.nose];
+  // 嘴巴
+  s+=sm?`<path d="M-13 17Q0 24 15 11Q5 29 -13 17Z" fill="#fff" stroke="#4a1c1c" stroke-width="1.4"/><path d="M-11 18.5Q2 22.5 13.5 13" stroke="#bbb" stroke-width=".8" fill="none"/><path d="M17 7Q20 12 17 17" stroke="rgba(0,0,0,.3)" stroke-width="1.2" fill="none"/>`
+    :`<path d="M-8 20Q0 22 8 20" stroke="#5a2a2a" stroke-width="1.7" fill="none" stroke-linecap="round"/>`;
+  s+={stache:`<path d="M-13 15Q-6 10 0 13Q6 10 13 15Q6 17.5 0 16Q-6 17.5 -13 15Z" fill="${H}"/>`,
+    goatee:`<path d="M-6 28Q0 40 6 28Q0 31 -6 28Z" fill="${H}"/>`,
+    pencil:`<path d="M-11 14Q0 11 11 14" stroke="${H}" stroke-width="1.6" fill="none"/>`,
+    scar:`<path d="M15 -14L22 4M15 -8L20 -10M17 -3L22 -5" stroke="#b5655b" stroke-width="1.6"/>`,
+    mole:`<circle cx="-14" cy="14" r="1.9" fill="#4a2a1a"/>`}[F.x]||'';
+  s+=`</g>`;
+  return`<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${k})">${s}</g>`;
+}
+/* 張力特效：暗角＋集中線 */
+const SPD=Array.from({length:24},(_,i)=>{const a=i/24*Math.PI*2+Math.random()*.15;return[Math.cos(a),Math.sin(a),.5+Math.random()*.5]});
+const tension=(p,c)=>{const v=$('wcSvg').viewBox.baseVal,cx=v.x+v.width/2,cy=v.y+v.height/2,R=Math.min(v.width,v.height)*.42;
+  return`<defs><radialGradient id="vg" cx=".5" cy=".5" r=".72"><stop offset=".45" stop-color="${c}" stop-opacity="0"/><stop offset="1" stop-color="${c}" stop-opacity=".9"/></radialGradient></defs>
+  <rect x="${v.x-2}" y="${v.y-2}" width="${v.width+4}" height="${v.height+4}" fill="url(#vg)"/><g stroke="#fff" stroke-opacity="${(.22+.14*Math.sin(p*36)).toFixed(2)}" stroke-width="${(v.width/260).toFixed(2)}">${SPD.map(([a,b,l])=>`<path d="M${(cx+a*R*1.25).toFixed(1)} ${(cy+b*R).toFixed(1)}L${(cx+a*R*(1.25+.9*l)).toFixed(1)} ${(cy+b*R*(1+.9*l)).toFixed(1)}"/>`).join('')}</g>`};
+/* 近拍側面背景：模糊的磁磚牆＋旁邊的小便斗 */
+const sceneSide=d=>`<defs>${roomDefs}<filter id="bl3" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter></defs><g filter="url(#bl3)">${roomBg()}${urn(180-d*150)}${urn(180+d*190)}</g>`;
+/* 洗手台＋鏡子（前景隔間牆），refl＝鏡子裡的倒影 */
+function sinkUnit(refl=''){
+  let g='';for(let x=0;x<=220;x+=20)g+=`<path d="M${x} -80V260"/>`;for(let y=-80;y<=120;y+=20)g+=`<path d="M-6 ${y}H226"/>`;
+  return`<rect x="-6" y="-80" width="232" height="340" fill="#34484b"/><g stroke="#4c6669" stroke-width=".8" opacity=".7">${g}</g><rect x="-6" y="-80" width="7" height="340" fill="#182224"/>
+  <rect x="22" y="-6" width="176" height="6" rx="3" fill="#fff6dc"/><ellipse cx="110" cy="6" rx="104" ry="26" fill="#fff6dc" opacity=".12"/>
+  <rect x="18" y="10" width="184" height="98" rx="3" fill="#1e2a2c" stroke="#c9d2d6" stroke-width="3"/>
+  <g clip-path="url(#mc)"><rect x="18" y="10" width="184" height="98" fill="url(#mir)"/><g stroke="#8aa0a4" stroke-width=".7" opacity=".5">${Array.from({length:10},(_,i)=>`<path d="M${18+i*20} 10V108"/>`).join('')}${Array.from({length:5},(_,i)=>`<path d="M18 ${10+i*20}H202"/>`).join('')}</g>${refl}
+    <path d="M40 10H66L30 108H4Z" fill="#fff" opacity=".14"/><path d="M150 10H160L124 108H114Z" fill="#fff" opacity=".1"/></g>
+  <rect x="150" y="62" width="12" height="22" rx="3" fill="#e9e3d6" transform="translate(52 0)"/>
+  <rect x="-2" y="116" width="224" height="13" rx="2" fill="#e6e0d5"/><rect x="-2" y="129" width="224" height="8" fill="#b4ac9f"/>
+  ${[60,160].map(b=>`<ellipse cx="${b}" cy="122" rx="28" ry="6" fill="#f4f7f8" stroke="#a9b3b8"/><ellipse cx="${b}" cy="123" rx="21" ry="3.8" fill="#c2d0d6"/>
+    <rect x="${b-4}" y="113" width="8" height="5" rx="1.5" fill="url(#cr)"/><path d="M${b} 115V102Q${b} 96 ${b+8} 97L${b+9} 104" stroke="url(#cr)" stroke-width="3.6" fill="none" stroke-linecap="round"/>`).join('')}
+  <rect x="4" y="137" width="212" height="123" fill="#4a3a2e"/><path d="M110 139V260M4 139H216" stroke="#2e231b" stroke-width="2"/><path d="M100 160V182M120 160V182" stroke="#b9a58a" stroke-width="3" stroke-linecap="round"/>`;
+}
 /* 標題頁：主角在小便斗的多視角輪播（每 4 秒切一鏡） */
 function titleShots(){
   CROWD={};cine(true);
@@ -455,45 +637,73 @@ function titleShots(){
   runShots([wide,front,back,pan],true);
 }
 
-/* 開場：分鏡一 尿急特寫 → 分鏡二 左後方全身、找到男廁衝進去 */
-const SHOT1=1.0,SHOT2=1.4;
+/* 開場分鏡：
+   一 尿急特寫 → 二 左後方全身、找到男廁衝進去 → 三 洗手台鏡子、繞過去、衝向正中間小便斗
+   → 四 正面：正要解放 → 五 鏡頭拉回背後、兩個陌生人走來站左右 → 六 左右近拍：主角皺眉、陌生人奸笑 */
+const SHOT1=1.0,SHOT2=1.9,SHOT3=2.3,SHOT4=1.6,SHOT5=2.4;
+const smooth=r=>r*r*(3-2*r);
 async function intro(){
-  cine(true,true);show('vIntro');
+  cine(true,true);show('vIntro');const sv=$('wcSvg');
   const s1={dur:SHOT1,setup(){},tick:p=>{
     const ex=p<.22?'calm':'urge',sh=p>.22?(Math.random()-.5)*2.4*p:0;
-    $('wcSvg').innerHTML=sceneOut()+heroFront(ex,180+sh,128,1.3,ex==='urge'?Math.sin(p*40)*1.2:0);
+    sv.innerHTML=sceneOut()+heroFront(ex,180+sh,128,1.3,ex==='urge'?Math.sin(p*40)*1.2:0);
     vb([60,40,240,180],[92,58,176,132],p)}};
-  const s2={dur:SHOT2,setup(){$('wcSvg').innerHTML=wcEnter()},tick:p=>{
+  const s2={dur:SHOT2,setup(){sv.innerHTML=wcEnter()},tick:p=>{
     const g=$('wcMe');if(!g)return;
-    // 0~.18 看左、.18~.36 看右、.36~.46 再看左發現男廁、.46~1 衝進去
-    let fx=240,lk=0,x=240,y=258,s=1.45,op=1,bubble='';
-    if(p<.18)lk=-eio(seg(p,0,.18));
-    else if(p<.36)lk=lerp(-1,1,eio(seg(p,.18,.36)));
-    else if(p<.46){lk=lerp(1,-1,eio(seg(p,.36,.46)));bubble='!'}
-    else{const r=seg(p,.46,1),e=r*r*(3-2*r);lk=-.6;x=lerp(240,105,e);y=lerp(258,196,e);s=lerp(1.45,.78,e);y-=Math.abs(Math.sin(r*Math.PI*6))*5*s;op=r>.8?1-(r-.8)/.2:1;bubble=r<.35?'!':''}
-    fx=x;
-    g.innerHTML=person(ME,x,y,s,lk)+(bubble?`<g transform="translate(${x-8} ${y-112*s})"><circle r="${8*s/1.9*1.6}" fill="#ffd23f" stroke="#000" stroke-width="1.5"/><text y="${5*s/1.9*1.6}" text-anchor="middle" font-size="${14*s/1.9*1.6}" font-weight="900" fill="#111">!</text></g>`:'');
+    // 0~.12 看左、.12~.24 看右、.24~.34 再看左發現男廁、.34~1 衝進去
+    let lk=0,x=240,y=258,s=1.45,op=1,bubble='';
+    if(p<.12)lk=-eio(seg(p,0,.12));
+    else if(p<.24)lk=lerp(-1,1,eio(seg(p,.12,.24)));
+    else if(p<.34){lk=lerp(1,-1,eio(seg(p,.24,.34)));bubble='!'}
+    else{const r=seg(p,.34,1),e=smooth(r);lk=-.6;x=lerp(240,105,e);y=lerp(258,196,e);s=lerp(1.45,.78,e);y-=Math.abs(Math.sin(r*Math.PI*8))*5*s;op=r>.82?1-(r-.82)/.18:1;bubble=r<.3?'!':''}
+    const b=s/1.9*1.6;
+    g.innerHTML=person(ME,x,y,s,lk)+(bubble?`<g transform="translate(${x-8} ${y-112*s})"><circle r="${8*b}" fill="#ffd23f" stroke="#000" stroke-width="1.5"/><text y="${5*b}" text-anchor="middle" font-size="${14*b}" font-weight="900" fill="#111">!</text></g>`:'');
     g.setAttribute('opacity',op.toFixed(2));
-    vb([16,24,336,236],[10,20,344,240],p,fx)}};
-  await runShots([s1,s2],false);
+    vb([12,8,340,250],[6,4,348,256],p,x)}};
+  // 三：從洗手台鏡子開始（鏡中閃過主角），鏡頭往左繞過洗手台，後面是一排空的小便斗，主角從右下衝向 3 號
+  const s3={dur:SHOT3,setup(){},tick:p=>{
+    const q=eio(seg(p,.16,.9)),cx=lerp(385,0,q),off=-(cx-385)*.75;
+    const cam=[cx,lerp(32,8,q),lerp(210,360,q),lerp(152,252,q)];
+    const r=seg(p,.04,.3),refl=r>0&&r<1?heroFront('urge',lerp(240,-40,r),70,.45):'';
+    let hero='',fx=cx+cam[2]/2;
+    if(p>.28){const h=seg(p,.28,1),e=1-Math.pow(1-h,2.2),x=lerp(575,SX(ME_U),e),y=lerp(335,206,e),s=lerp(2.4,PS,e);
+      hero=person(ME,x,y-Math.abs(Math.sin(h*Math.PI*7))*6*s*(1-h),s,0);fx=x}
+    sv.innerHTML=`<defs>${roomDefs}<clipPath id="mc"><rect x="18" y="10" width="184" height="98"/></clipPath>
+      <linearGradient id="mir" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#8fa4a8"/><stop offset="1" stop-color="#3f5054"/></linearGradient></defs>`
+      +roomBg()+SLOTS.map(i=>urn(SX(i))).join('')+hero+`<g transform="translate(${(390+off).toFixed(1)} 40)">${sinkUnit(refl)}</g>`
+      
+    vb(cam,cam,1,fx)}};
+  // 四：從小便斗後方的牆往主角正面拍：正要解放
+  const s4={dur:SHOT4,setup(){},tick:p=>{const rel=p>.62,r=seg(p,.62,1);
+    sv.innerHTML=sceneFront()+heroFront(rel?'relief':'urge',180+(rel?0:(Math.random()-.5)*1.6),150,1.25,rel?Math.sin(p*12)*1.5:Math.sin(p*50))+urinalRim
+      +(rel?`<text x="226" y="${(96-r*12).toFixed(1)}" font-size="20" font-weight="900" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" opacity="${(1-seg(p,.88,1)).toFixed(2)}">呼～</text>`:'');
+    vb([30,24,300,218],[66,46,228,166],p)}};
+  // 五：鏡頭拉回主角背後，兩個陌生人走過來，站左右兩側
+  const s5={dur:SHOT5,setup(){wcDraw([],ME_U);sv.insertAdjacentHTML('beforeend','<g id="wcWalk"></g>')},tick:p=>{
+    const w=$('wcWalk');if(!w)return;const r=seg(p,.2,.9),e=1-Math.pow(1-r,2),bob=d=>Math.abs(Math.sin(r*Math.PI*7+d))*3*(1-r);
+    w.innerHTML=person(CROWD[2],lerp(-50,SX(2),e),206-bob(0),PS)+person(CROWD[4],lerp(410,SX(4),e),206-bob(1),PS);
+    vb([136,100,88,66],[20,28,320,232],p,180)}};
+  // 六：拉大張力，左右近拍：主角皺眉瞄左 → 左邊奸笑 → 主角瞄右 → 右邊奸笑
+  const hero6=d=>({dur:.75,setup(){},tick:p=>{const e=d*eio(seg(p,.1,.45));
+    sv.innerHTML=sceneFront()+heroFront('wary',180+(Math.random()-.5)*1.2,140,1.3,e*3,e)+tension(p,'#2a0010');
+    vb([62,44,236,170],[92,66,176,127],p)}});
+  const str6=(u,d)=>({dur:1,setup(){},tick:p=>{const sm=p>.28;
+    sv.innerHTML=sceneSide(d)+`<g transform="rotate(${d*-5} 180 130)">${strangerFront(CROWD[u],sm?'smirk':'neutral',180,142,1.3,-d)}</g>`
+      +(sm?`<text x="${180+d*50}" y="${(98-seg(p,.28,1)*8).toFixed(1)}" text-anchor="middle" font-size="18" font-weight="900" fill="#e8c6ff" stroke="#1a0626" stroke-width="3.5" paint-order="stroke">嘿嘿…</text>`:'')+tension(p,'#24003a');
+    vb([56,40,248,180],[96,70,168,122],p)}});
+  const list=[s1,s2,s3,s4,s5,hero6(-1),str6(2,-1),hero6(1),str6(4,1)];if(window.__d)window.__d.shots=list;
+  await runShots(list,false);
   cine(false);
 }
 
 const wp=h=>{$('wcPanel').innerHTML=`<h3>廁所</h3>`+h};
 async function toilet(){
+  // 陌生人：服裝隨機；臉型十種隨機、左右不重複
+  const fs=[...FACES.keys()].sort(()=>Math.random()-.5);
+  CROWD={2:{...rndPerson(),face:fs[0]},4:{...rndPerson(),face:fs[1]}};
   await intro();
-  show('vToilet');CROWD={};
-  const people=pick(LAYOUTS);
-  wcDraw(people,null);
-  const free=SLOTS.filter(u=>!people.includes(u));
-  wp(`<div class="note">${people.length?`裡面有 ${people.length} 個人。`:'一個人都沒有！'}選一個空的小便斗（點畫面或按數字鍵）：</div>
-  <div class="chips">${free.map(u=>`<button class="chip" data-u="${u}" data-key="${u}">${u}</button>`).join('')}</div><p class="dim" style="margin:0">你的等級：${lvTxt(lvNow())} · 選旁邊有人的位置可以偷看，但也會被偷看</p>`);
-  const me=await new Promise(res=>{
-    $('wcSvg').querySelectorAll('.slot').forEach(g=>{const u=+g.dataset.u;if(!people.includes(u))g.onclick=()=>res(u)});
-    $('wcPanel').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>res(+b.dataset.u));
-  });
-  wcDraw(people,me);
-  return urinal(people,me);
+  show('vToilet');wcDraw(NBS,ME_U);
+  return urinal();
 }
 
 /* ===== 標題 ===== */
@@ -532,7 +742,7 @@ function end(){
   show('vEnd');
 }
 
-if(location.search.includes('dbg'))window.__d={toilet,urinal,wcDraw,play,intro,titleShots,stopShots,heroFront,sceneOut,sceneFront,urinalRim,wcEnter,person,ME,vb,cine,get G(){return G}};
+if(location.search.includes('dbg'))window.__d={toilet,urinal,wcDraw,play,intro,titleShots,stopShots,heroFront,sceneOut,sceneFront,urinalRim,wcEnter,person,ME,vb,cine,strangerFront,FACES,sinkUnit,sceneSide,tension,roomBg,roomDefs,urn,get CROWD(){return CROWD},set CROWD(v){CROWD=v},get G(){return G}};
 title();
 }
 </script>
