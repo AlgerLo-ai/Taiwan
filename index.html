@@ -447,7 +447,7 @@ function urinal(){
       if(fin||done[u])return;const t=performance.now()-t0;if(t<(cd[u]||0))return;cd[u]=t+300;
       guardOn(toU(u));const e=ev[u];
       if(e.st==='peek'){
-        const rt=(t-e.t)/1000;e.st='idle';e.at=t+2400+Math.random()*3200;calm(u);xp+=1;look(u,0);G.stats.block++;
+        const rt=(t-e.t)/1000;e.st='idle';e.at=t+1000+Math.random()*2000;calm(u);xp+=1;look(u,0);G.stats.block++;
         bub[u]=['🛡','#7fe3ff'];clr(u);
         const dbl=lastBlk&&lastBlk.u===other(u)&&t-lastBlk.t<1000;lastBlk={u,t};
         if(dbl){SFX.dbl();bub[me]=['雙擋！','#7fe3ff'];stamp('雙擋！',1);msg('🛡🛡 左右同時擋住！一個都看不到（自信 +1）')}
@@ -470,7 +470,7 @@ function urinal(){
           POSE[u]=toMe(u);paint(u,me);// 對方不回頭，只伸手遮住
           setTimeout(()=>{delete POSE[u];paint(u,me)},900);
           bub[u]=['🛡','#7fe3ff'];bub[me]=['😅','#ffd23f'];redraw();clr(u,1400);clr(me,1400);
-          msg(`被${side(u)}擋下來了！等一下再找機會`,1);e.st='idle';e.at=performance.now()-t0+1800+Math.random()*2600;
+          msg(`被${side(u)}擋下來了！等一下再找機會`,1);e.st='idle';e.at=performance.now()-t0+1000+Math.random()*2000;
         }else{
           SFX.shutter();bub[me]=['👀','#ffd23f'];redraw();clr(me,2500);zoom(u);stamp('偷看成功！',1);
           const d=duel(u);msg(`偷看成功！${verdict(u,d)}`,d<0);lock(u);
@@ -482,7 +482,7 @@ function urinal(){
     const f=now=>{
       if(fin)return;const t=now-t0;$('uB').style.width=Math.min(100,t/DUR*100)+'%';
       for(const u of nbs){const e=ev[u];if(done[u])continue;
-        if(e.st==='idle'&&t>=e.at){startPeek(u,t);const o=other(u);if(!done[o]&&ev[o].st==='idle'&&Math.random()<.4)startPeek(o,t)}
+        if(e.st==='idle'&&t>=e.at){startPeek(u,t);const o=other(u);if(!done[o]&&ev[o].st==='idle'&&Math.random()<.15)startPeek(o,t)}
         else if(e.st==='peek'&&t-e.t>WIN){// 沒擋到：被看光，直接比
           exposed(u);setTimeout(()=>turn(u,0,me,380),2600);const d=duel(u);
           bub[u]=[d>0?'😞':d<0?'😤':'😐','#fff'];redraw();clr(u,3500);
