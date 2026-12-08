@@ -228,14 +228,16 @@ const SKIN=['#f3cfae','#e8b892','#d29a6c','#b07a4f','#8a5a3a'];
 const HAIRC=['#151515','#2a1d12','#3d2817','#5a3a1e','#1c1c22'];
 const SHIRT=['#c0392b','#2f6fd6','#1f9a52','#7d4fc4','#d9822b','#4a4f57','#e9e9e9','#f2c230','#1d2b4a','#8b2f4f','#2b8c8c','#6b4f2f'];
 const PANTS=['#2f4b7a','#22252a','#9b8458','#6b6f76','#3b4a2f','#4a3a5a'];
+// 尿尿時手的模式：兩手扶 50%、一手扶一手拿手機 40%、一手扶一手扶牆 10%；hs＝拿手機／扶牆是哪隻手
+const pickHand=()=>{const r=Math.random();return{hand:r<.5?'both':r<.9?'phone':'wall',hs:Math.random()<.5?-1:1}};
 function rndPerson(){
   return{skin:pick(SKIN),hair:pick(['short','short','buzz','bald','long','pony','cap','cap','beanie','gray','helmet','mullet']),hc:pick(HAIRC),
     cap:pick(['#c0392b','#1d2b4a','#f2f2f2','#2f6fd6','#222','#1f9a52']),top:pick(['plain','plain','plain','stripe','tank','vest','hood','check']),
     sc:pick(SHIRT),sc2:pick(SHIRT),pants:Math.random()<.25?'shorts':'long',pc:pick(PANTS),shoe:pick(['#111','#eee','#7a4a2a','#2f6fd6']),
-    bag:Math.random()<.22,flip:Math.random()<.2,w:.86+Math.random()*.45,h:.88+Math.random()*.2}
+    bag:Math.random()<.22,flip:Math.random()<.2,w:.86+Math.random()*.45,h:.88+Math.random()*.2,...pickHand()}
 }
 // 主角（原創角色）：銀灰蓬鬆短髮、米色夾克＋白 T、深色窄管褲、白球鞋
-const ME={skin:'#f1cfb0',hair:'silver',hc:'#d3d6d9',top:'jacket',sc:'#e6d8bd',pants:'long',pc:'#2a2c31',shoe:'#f2f2f2',bag:false,fit:1,w:.96,h:1.1};
+const ME={skin:'#f1cfb0',hair:'silver',hc:'#d3d6d9',top:'jacket',sc:'#e6d8bd',pants:'long',pc:'#2a2c31',shoe:'#f2f2f2',bag:false,fit:1,w:.96,h:1.1,...pickHand()};
 function person(t,x,y,sc=1,lk=0,md=null,pose=0){
   const S=t.skin,armC=t.top==='tank'?S:t.sc;let s=`<ellipse cx="1" cy="1" rx="17" ry="3.4" fill="#000" opacity=".32"/>`;
   const aura=md&&md.aura,sad=md==='sad';
@@ -246,9 +248,19 @@ function person(t,x,y,sc=1,lk=0,md=null,pose=0){
   else s+=t.fit?`<path d="M-5 -27V-2M5 -27V-2" stroke="${t.pc}" stroke-width="8.5"/>`:`<path d="M-6 -27V-2M6 -27V-2" stroke="${t.pc}" stroke-width="10"/>`;
   s+=t.flip?`<path d="M-10 0h8M2 0h8" stroke="${S}" stroke-width="3" stroke-linecap="round"/><path d="M-11 1h10M1 1h10" stroke="#3a6" stroke-width="2"/>`
     :`<path d="M-11 0h9M2 0h9" stroke="${t.shoe}" stroke-width="4.5" stroke-linecap="round"/>`;
-  // 手臂；pose=-1 擋左、1 擋右、2 兩邊一起擋（手往外下方伸，遮住胯下）
-  const sh=t.fit?17:14,aw=t.fit?6.5:7;
+  // 手臂；pose=-1 擋左、1 擋右、2 兩邊一起擋（手往外下方伸，遮住胯下）、3 穿褲子（手拉到腰）
+  // 沒擋的時候依 t.hand：both 兩手扶、phone 一手拿手機、wall 一手扶牆（t.hand 為 null＝手自然垂下）
+  const sh=t.fit?17:14,aw=t.fit?6.5:7;let post='';
+  const arm=(d,pts)=>`<path d="M${d*sh} -56${pts.map(([x,y])=>`L${(d*x).toFixed(1)} ${y}`).join('')}" stroke="${armC}" stroke-width="${aw}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
   for(const d of[-1,1]){
+    const role=pose===3?'pants':!t.hand?'':t.hand==='both'||d!==t.hs?'hold':t.hand;
+    if(pose!==2&&pose!==d&&role){
+      if(role==='pants')s+=arm(d,[[sh+4,-42],[sh-3,-27]])+`<circle cx="${d*(sh-3)}" cy="-27" r="3.2" fill="${S}"/>`;
+      else if(role==='hold')s+=arm(d,[[sh+3,-42],[7,-33]]);
+      else if(role==='phone'){s+=arm(d,[[sh+4,-43],[9,-58]]);
+        post+=`<ellipse cx="${d*12}" cy="-74" rx="10" ry="9" fill="#9fd6ff" opacity=".28"/><rect x="${d*15-3.5}" y="-80" width="7" height="12" rx="1.6" fill="#1b1d22" stroke="#555" stroke-width=".6"/><circle cx="${d*13}" cy="-65" r="2.8" fill="${S}"/>`}
+      else if(role==='wall'){s+=arm(d,[[sh+9,-74],[sh+5,-93]]);post+=`<circle cx="${d*(sh+5)}" cy="-94" r="3.4" fill="${S}"/>`}
+      continue}
     if(pose===2||pose===d)s+=`<path d="M${d*sh} -56L${d*(sh+14)} -45L${d*(sh+7)} -31" stroke="${armC}" stroke-width="${aw}" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="${d*(sh+7)}" cy="-30" r="3.8" fill="${S}"/>
       <ellipse cx="${d*(sh+12)}" cy="-31" rx="5.5" ry="12" fill="#7fe3ff" opacity=".35" stroke="#bff3ff" stroke-width="1.3"/>`;
     else{s+=`<path d="M${d*sh} -56L${d*(sh+4)} -32" stroke="${armC}" stroke-width="${aw}" stroke-linecap="round"/>`;
@@ -265,6 +277,7 @@ function person(t,x,y,sc=1,lk=0,md=null,pose=0){
   if(t.top==='vest')s+=`<path d="M-15 -24L-14 -57H-6V-24ZM15 -24L14 -57H6V-24Z" fill="#ff7a1a"/><path d="M-15 -36H15M-15 -32H15" stroke="#e8ff5a" stroke-width="2.4"/>`;
   if(t.top==='hood')s+=`<path d="M-10 -58Q0 -48 10 -58Q8 -63 0 -64Q-8 -63 -10 -58Z" fill="${t.sc}" stroke="rgba(0,0,0,.5)" stroke-width="1"/>`;
   if(t.bag)s+=`<rect x="-11" y="-56" width="22" height="25" rx="5" fill="#2b2f36" stroke="#000" stroke-width="1"/><path d="M-11 -50H11" stroke="#444a52" stroke-width="2"/>`;
+  s+=post;
   s+=`<path d="M-4 -63V-58H4V-63Z" fill="${S}"/><g transform="translate(${(lk*3).toFixed(2)} ${sad?4:0}) rotate(${(lk*9).toFixed(1)} 0 -62)"><circle cx="-13" cy="-71" r="3" fill="${S}"/><circle cx="13" cy="-71" r="3" fill="${S}"/><circle cx="0" cy="-72" r="13" fill="${S}" stroke="rgba(0,0,0,.6)" stroke-width="1.2"/>`;
   const H=t.hc,back='M-13 -71A13 13 0 1 1 13 -71Q12 -63 0 -61Q-12 -63 -13 -71Z';
   switch(t.hair){
@@ -431,9 +444,22 @@ function urinal(){
   const guardOn=d=>{guard[d]=performance.now()+750;guardPaint();setTimeout(guardPaint,770)};
   // 那一側比完：按鈕反灰、那一側結束
   let t0=0,fin=false;
-  const lock=u=>{done[u]=1;ev[u].st='over';calm(u);
+  // 尿完：抖一抖 → 穿褲子（手拉到腰、小跳一下）→ 手放下
+  const wob=(u,ms)=>new Promise(r=>{const g=$('wp'+u);if(!g)return r();g.style.transition='none';const t1=performance.now();
+    const f=n=>{const p=(n-t1)/ms;if(p>=1||!g.isConnected){g.style.transform='';return r()}g.style.transform=`translate(${(Math.sin(p*70)*1.8).toFixed(2)}px,${(-Math.abs(Math.sin(p*35))*1.3).toFixed(2)}px)`;requestAnimationFrame(f)};requestAnimationFrame(f)});
+  const dress=async u=>{const P=u===me?ME:CROWD[u];
+    bub[u]=['抖抖','#fff'];redraw();SFX.noise(.5,{f:180,q:.6,vol:.05});await wob(u,900);
+    POSE[u]=3;paint(u,me);SFX.zip();bub[u]=['拉～','#fff'];redraw();
+    const g=$('wp'+u);if(g){g.style.transition='transform .15s';g.style.transform='translate(0px,-3px)';await sleep(160);g.style.transform=''}
+    await sleep(520);delete POSE[u];P.hand=null;paint(u,me);delete bub[u];redraw()};
+  // 主角兩邊都比完：抖一抖、穿褲子、往右邊離開
+  const leave=async()=>{await dress(me);const g=$('wp'+me),sv=$('wcSvg');if(!g)return;sv.insertBefore(g,$('wcFx'));turn(me,1,me,300);
+    for(let i=0;i<6;i++)SFX.step(.25+i*.22,.25);g.style.transition='none';
+    await new Promise(r=>{const t1=performance.now(),f=n=>{const p=Math.min(1,(n-t1)/1500),e=p*p;
+      g.style.transform=`translate(${(e*260).toFixed(1)}px,${(p*12-Math.abs(Math.sin(p*Math.PI*6))*3).toFixed(1)}px)`;p<1&&g.isConnected?requestAnimationFrame(f):r()};requestAnimationFrame(f)})};
+  const lock=u=>{done[u]=1;ev[u].st='over';calm(u);setTimeout(()=>{if(!fin)dress(u)},2800);
     $('wcPanel').querySelectorAll(`[data-p="${u}"],[data-b="${u}"]`).forEach(b=>{b.disabled=true;b.classList.remove('hot')});
-    if(nbs.every(v=>done[v]))endAt=Math.min(endAt,performance.now()-t0+2800)};
+    if(nbs.every(v=>done[v]))endAt=Math.min(endAt,performance.now()-t0+4600)};
   const startPeek=(u,t)=>{const e=ev[u];e.st='peek';e.t=t;SFX.alarm(peeking().length>1?3:2);turn(u,toMe(u),me,120);bub[u]=['👀','#ffd23f'];redraw();alarm();
     const p=peeking();msg(p.length>1?'⚠ 兩邊同時在偷看！A＋D 一起擋（或兩指點左右兩側）':`⚠ ${side(u)}在偷看你！1 秒內按「擋${side(u)[0]}」（或點那一側的畫面）`,1)};
   let blk=()=>{},pk=()=>{};
@@ -447,7 +473,7 @@ function urinal(){
       if(fin||done[u])return;const t=performance.now()-t0;if(t<(cd[u]||0))return;cd[u]=t+300;
       guardOn(toU(u));const e=ev[u];
       if(e.st==='peek'){
-        const rt=(t-e.t)/1000;e.st='idle';e.at=t+1000+Math.random()*2000;calm(u);xp+=1;look(u,0);G.stats.block++;
+        const rt=(t-e.t)/1000;e.st='idle';e.at=t+1500+Math.random()*2000;calm(u);xp+=1;look(u,0);G.stats.block++;
         bub[u]=['🛡','#7fe3ff'];clr(u);
         const dbl=lastBlk&&lastBlk.u===other(u)&&t-lastBlk.t<1000;lastBlk={u,t};
         if(dbl){SFX.dbl();bub[me]=['雙擋！','#7fe3ff'];stamp('雙擋！',1);msg('🛡🛡 左右同時擋住！一個都看不到（自信 +1）')}
@@ -470,7 +496,7 @@ function urinal(){
           POSE[u]=toMe(u);paint(u,me);// 對方不回頭，只伸手遮住
           setTimeout(()=>{delete POSE[u];paint(u,me)},900);
           bub[u]=['🛡','#7fe3ff'];bub[me]=['😅','#ffd23f'];redraw();clr(u,1400);clr(me,1400);
-          msg(`被${side(u)}擋下來了！等一下再找機會`,1);e.st='idle';e.at=performance.now()-t0+1000+Math.random()*2000;
+          msg(`被${side(u)}擋下來了！等一下再找機會`,1);e.st='idle';e.at=performance.now()-t0+1500+Math.random()*2000;
         }else{
           SFX.shutter();bub[me]=['👀','#ffd23f'];redraw();clr(me,2500);zoom(u);stamp('偷看成功！',1);
           const d=duel(u);msg(`偷看成功！${verdict(u,d)}`,d<0);lock(u);
@@ -491,7 +517,7 @@ function urinal(){
       fin=true;fx({});al.classList.remove('on');box.classList.remove('danger');$('wcSvg').onpointerdown=null;G.xp=xp;addXp(xp);const lv1=lvNow();if(lv1>lv0){mood(me,{aura:TIER[lv1].c},me);setTimeout(SFX.lvup,500)}
       msg(`尿完了。這次自信 ${xp>=0?'+':''}${xp}${lv1>lv0?` · <b style="color:var(--amber)">升級！${lvTxt(lv1)}</b>`:lv1<lv0?` · 降級：${lvTxt(lv1)}`:''}`,lv1<lv0);
       $('wcPanel').querySelectorAll('button').forEach(b=>b.disabled=true);
-      setTimeout(()=>res(true),1600);
+      leave().then(()=>setTimeout(()=>res(true),500));
     };
     requestAnimationFrame(f);
   });
@@ -725,7 +751,7 @@ async function intro(){
     else if(p<.34){lk=lerp(1,-1,eio(seg(p,.24,.34)));bubble='!'}
     else{const r=seg(p,.34,1),e=smooth(r);lk=-.6;x=lerp(240,105,e);y=lerp(258,196,e);s=lerp(1.45,.78,e);y-=Math.abs(Math.sin(r*Math.PI*8))*5*s;op=r>.82?1-(r-.82)/.18:1;bubble=r<.3?'!':''}
     const b=s/1.9*1.6;
-    g.innerHTML=person(ME,x,y,s,lk)+(bubble?`<g transform="translate(${x-8} ${y-112*s})"><circle r="${8*b}" fill="#ffd23f" stroke="#000" stroke-width="1.5"/><text y="${5*b}" text-anchor="middle" font-size="${14*b}" font-weight="900" fill="#111">!</text></g>`:'');
+    g.innerHTML=person({...ME,hand:null},x,y,s,lk)+(bubble?`<g transform="translate(${x-8} ${y-112*s})"><circle r="${8*b}" fill="#ffd23f" stroke="#000" stroke-width="1.5"/><text y="${5*b}" text-anchor="middle" font-size="${14*b}" font-weight="900" fill="#111">!</text></g>`:'');
     g.setAttribute('opacity',op.toFixed(2));
     vb([12,8,340,250],[6,4,348,256],p,x)}};
   // 三：從洗手台鏡子開始（鏡中閃過主角），鏡頭往左繞過洗手台，後面是一排空的小便斗，主角從右下衝向 3 號
@@ -735,7 +761,7 @@ async function intro(){
     const r=seg(p,.04,.3),refl=r>0&&r<1?heroFront('urge',lerp(240,-40,r),70,.45):'';
     let hero='',fx=cx+cam[2]/2;
     if(p>.28){const h=seg(p,.28,1),e=1-Math.pow(1-h,2.2),x=lerp(575,SX(ME_U),e),y=lerp(335,206,e),s=lerp(2.4,PS,e);
-      hero=person(ME,x,y-Math.abs(Math.sin(h*Math.PI*7))*6*s*(1-h),s,0);fx=x}
+      hero=person({...ME,hand:null},x,y-Math.abs(Math.sin(h*Math.PI*7))*6*s*(1-h),s,0);fx=x}
     sv.innerHTML=`<defs>${roomDefs}<clipPath id="mc"><rect x="18" y="10" width="184" height="98"/></clipPath>
       <linearGradient id="mir" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#8fa4a8"/><stop offset="1" stop-color="#3f5054"/></linearGradient></defs>`
       +roomBg()+SLOTS.map(i=>urn(SX(i))).join('')+hero+`<g transform="translate(${(390+off).toFixed(1)} 40)">${sinkUnit(refl)}</g>`
@@ -749,7 +775,7 @@ async function intro(){
   // 五：鏡頭拉回主角背後，兩個陌生人走過來，站左右兩側
   const s5={dur:SHOT5,setup(){for(let i=0;i<7;i++)SFX.step(.5+i*.25,.2);wcDraw([],ME_U);sv.insertAdjacentHTML('beforeend','<g id="wcWalk"></g>')},tick:p=>{
     const w=$('wcWalk');if(!w)return;const r=seg(p,.2,.9),e=1-Math.pow(1-r,2),bob=d=>Math.abs(Math.sin(r*Math.PI*7+d))*3*(1-r);
-    w.innerHTML=person(CROWD[2],lerp(-50,SX(2),e),206-bob(0),PS)+person(CROWD[4],lerp(410,SX(4),e),206-bob(1),PS);
+    const st=r>=1?{}:{hand:null};w.innerHTML=person({...CROWD[2],...st},lerp(-50,SX(2),e),206-bob(0),PS)+person({...CROWD[4],...st},lerp(410,SX(4),e),206-bob(1),PS);
     vb([136,100,88,66],[20,28,320,232],p,180)}};
   // 六：拉大張力，左右近拍：主角皺眉瞄左 → 左邊奸笑 → 主角瞄右 → 右邊奸笑
   const hero6=d=>({dur:.75,setup(){SFX.drone(true);SFX.heart(0);SFX.whoosh(0,.25)},tick:p=>{const e=d*eio(seg(p,.1,.45));
@@ -768,6 +794,7 @@ const fitGame=()=>vb([0,0,360,256],[0,0,360,256],1,180,200);
 addEventListener('resize',()=>{if($('vToilet').classList.contains('on')&&!ANIM_ON())fitGame()});
 const wp=h=>{$('wcPanel').innerHTML=`<h3>廁所</h3>`+h};
 async function toilet(){
+  Object.assign(ME,pickHand());
   // 陌生人：服裝隨機；臉型十種隨機、左右不重複
   const fs=[...FACES.keys()].sort(()=>Math.random()-.5);
   CROWD={2:{...rndPerson(),face:fs[0]},4:{...rndPerson(),face:fs[1]}};
