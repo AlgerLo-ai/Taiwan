@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#000">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#000"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>比大小</title>
 <style>
 /* 比大小：從環島王拆出來的男廁小便斗小遊戲（深色玻璃 UI＋金黃主按鈕） */
@@ -18,7 +18,8 @@ html,body{margin:0;height:100%;background:#0a0c0e;color:#fff;overflow:hidden;
   font:15px/1.45 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 #app{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100vw,calc(100dvh * 9 / 19.5));overflow:hidden;container-type:inline-size;background:#0a0c0e}
-@media(min-aspect-ratio:10/19){html,body{background:#000}#app{box-shadow:0 0 0 1px rgba(255,255,255,.08),0 0 60px rgba(0,0,0,.8)}}
+@media(pointer:coarse){#app{left:0;right:0;width:auto;transform:none}}
+@media(min-aspect-ratio:10/19) and (pointer:fine){html,body{background:#000}#app{box-shadow:0 0 0 1px rgba(255,255,255,.08),0 0 60px rgba(0,0,0,.8)}}
 .layer{position:absolute;inset:0;pointer-events:none}
 .layer>*{pointer-events:auto}
 .view{display:none}.view.on{display:block}
@@ -47,11 +48,11 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .dim{color:var(--mute);font-size:12px}
 
 /* ---------- 標題 ---------- */
-.brand{position:absolute;left:max(20px,env(safe-area-inset-left));top:calc(7vh + 10px);z-index:1}
+.brand{position:absolute;left:max(20px,env(safe-area-inset-left));top:calc(env(safe-area-inset-top) + 18px);z-index:1}
 .brand h1{margin:0;font-size:clamp(44px,19cqw,80px);font-weight:900;letter-spacing:.08em;line-height:1;color:#fff;text-shadow:0 3px 18px rgba(0,0,0,.7),0 0 30px rgba(255,194,26,.35)}
 .brand p{margin:6px 0 0;font-size:13px;font-weight:700;letter-spacing:.2em;color:#fff;text-shadow:0 1px 6px #000}
-.tr{position:absolute;right:16px;top:calc(7vh + 10px)}
-.tsheet{position:absolute;left:50%;bottom:calc(7vh + 10px);z-index:3;transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:14px;border-radius:18px;background:rgba(10,12,14,.78);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.tr{position:absolute;right:16px;top:calc(env(safe-area-inset-top) + 18px)}
+.tsheet{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));z-index:3;transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:14px;border-radius:18px;background:rgba(10,12,14,.78);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .tsheet h3{margin:2px 2px 8px;font-size:13px;letter-spacing:.14em;color:var(--amber)}
 .stats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 
@@ -88,7 +89,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 
 .wc.fullv svg{height:100%}
 #lbx i{position:absolute;left:0;right:0;height:0;background:#000;transition:height .8s ease;pointer-events:none;z-index:2}#lbx i:first-child{top:0}#lbx i:last-child{bottom:0}
-.wc.cine #lbx i{height:7vh}
+.wc.cine.fullv #lbx i{height:7vh}
 .ualert{position:absolute;left:50%;top:10px;transform:translateX(-50%) scale(.6);opacity:0;transition:transform .12s,opacity .12s;background:#ff4a3d;color:#fff;font-weight:900;font-size:clamp(14px,4.6cqw,22px);padding:8px 14px;border-radius:14px;top:calc(7vh + 8px);box-shadow:0 0 0 4px rgba(255,74,61,.35),0 8px 30px rgba(0,0,0,.5);white-space:nowrap;pointer-events:none;z-index:3}
 .ualert.on{opacity:1;transform:translateX(-50%) scale(1)}
 .ualert i{display:block;height:6px;margin-top:6px;border-radius:3px;background:#fff;transform-origin:left;animation:cd 1s linear forwards}@keyframes cd{to{transform:scaleX(0)}}
@@ -447,7 +448,7 @@ let ANIM=0;
 function cine(on,full){
   const sv=$('wcSvg');$('wcBox').classList.toggle('cine',!!on);$('wcBox').classList.toggle('fullv',!!full);
   sv.setAttribute('preserveAspectRatio',on?'xMidYMid slice':'xMidYMax meet');if(!on)sv.setAttribute('viewBox','0 0 360 260');
-  sv.style.transform='';
+  sv.style.transform='';sv.style.height='';
 }
 function runShots(list,loop){
   const id=++ANIM;
@@ -632,7 +633,7 @@ function sinkUnit(refl=''){
 }
 /* 標題頁：主角在小便斗的多視角輪播（每 4 秒切一鏡） */
 function titleShots(){
-  CROWD={};cine(true,true);
+  CROWD={};cine(true);
   const wide={dur:4,setup(){wcDraw([1,5],3)},tick:p=>vb([0,10,360,250],[40,40,280,195],p)};
   const front={dur:4,setup(){},tick:p=>{$('wcSvg').innerHTML=sceneFront()+heroFront('relief',180,150,1.25,Math.sin(p*Math.PI*3)*2.5)+urinalRim;vb([20,15,320,234],[70,50,220,160],p,180,120)}};
   const back={dur:4,setup(){wcDraw([2,4],3);setTimeout(()=>turn(3,.45,3,500),1500);setTimeout(()=>turn(3,0,3,500),2700)},tick:p=>vb([105,70,150,140],[125,85,110,103],p)};
@@ -720,8 +721,10 @@ function title(){
   const ts=store.get('bdx_tsel',-1);
   $('tierList').innerHTML=`<button class="chip tier ${ts<0?'sel':''}" data-t="-1">自動（${lvTxt(lvOf(xp))}）</button>`+TIER.map((t,i)=>`<button class="chip tier ${ts===i?'sel':''}" data-t="${i}"><s style="background:${t.c};box-shadow:0 0 8px ${t.c}"></s>${t.n}</button>`).join('');
   $('tierList').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{store.set('bdx_tsel',+b.dataset.t);title()});
-  show('vTitle');
+  show('vTitle');fitTitle();
 }
+function fitTitle(){if(!$('vTitle').classList.contains('on'))return;const sh=document.querySelector('.tsheet').getBoundingClientRect(),ap=$('app').getBoundingClientRect();$('wcSvg').style.height=Math.max(200,sh.top-ap.top+20)+'px'}
+addEventListener('resize',fitTitle);
 $('bStart').onclick=play;
 $('bSkip').onclick=stopShots;
 $('bHelp').onclick=()=>show('vHelp');
