@@ -186,7 +186,7 @@ const SFX=(()=>{
     tie:()=>{tone(523,.18,{type:'triangle',vol:.15});tone(523,.25,{type:'triangle',vol:.15,at:.2})},
     lvup:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.3,{type:'square',vol:.07,at:i*.09})),
     win:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.35,{type:'triangle',vol:.14,at:i*.08})),
-    // 尿尿水聲（持續）
+    // 尿尿水聲（只在分鏡四）
     pee(on){if(!ac)return;if(on&&!pee){const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),l=ac.createOscillator(),lg=ac.createGain();
         s.buffer=nb;s.loop=true;f.type='bandpass';f.frequency.value=2300;f.Q.value=.8;l.frequency.value=6;lg.gain.value=500;l.connect(lg);lg.connect(f.frequency);
         g.gain.setValueAtTime(0,ac.currentTime);g.gain.linearRampToValueAtTime(.07,ac.currentTime+.35);s.connect(f);f.connect(g);g.connect(out);s.start();l.start();pee={s,g,l}}
@@ -196,7 +196,7 @@ const SFX=(()=>{
         f.type='lowpass';f.frequency.value=320;g.gain.setValueAtTime(0,ac.currentTime);g.gain.linearRampToValueAtTime(.13,ac.currentTime+.3);f.connect(g);g.connect(sc);drone={g,o}}
       else if(!on&&drone){fade(drone.g,.3);drone.o.forEach(x=>x.stop(ac.currentTime+.35));drone=null}},
     // 跳過動畫：把開場排好的音效全部收掉
-    cut(){if(!ac)return;S.drone(false);const old=sc;fade(old,.12);setTimeout(()=>old.disconnect(),300);newSc()},
+    cut(){if(!ac)return;S.drone(false);S.pee(false);const old=sc;fade(old,.12);setTimeout(()=>old.disconnect(),300);newSc()},
     get muted(){return muted},
     toggle(){muted=!muted;store.set('bdx_mute',muted);init();if(out)out.gain.value=muted?0:.8;return muted},
   };
@@ -745,7 +745,7 @@ async function intro(){
       +(rel?`<text x="200" y="${(80-r*12).toFixed(1)}" text-anchor="middle" font-size="20" font-weight="900" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" opacity="${(1-seg(p,.88,1)).toFixed(2)}">呼～</text>`:'');
     vb([30,24,300,218],[66,46,228,166],p,180,120)}};
   // 五：鏡頭拉回主角背後，兩個陌生人走過來，站左右兩側
-  const s5={dur:SHOT5,setup(){for(let i=0;i<7;i++)SFX.step(.5+i*.25,.2);wcDraw([],ME_U);sv.insertAdjacentHTML('beforeend','<g id="wcWalk"></g>')},tick:p=>{
+  const s5={dur:SHOT5,setup(){SFX.pee(false);for(let i=0;i<7;i++)SFX.step(.5+i*.25,.2);wcDraw([],ME_U);sv.insertAdjacentHTML('beforeend','<g id="wcWalk"></g>')},tick:p=>{
     const w=$('wcWalk');if(!w)return;const r=seg(p,.2,.9),e=1-Math.pow(1-r,2),bob=d=>Math.abs(Math.sin(r*Math.PI*7+d))*3*(1-r);
     w.innerHTML=person(CROWD[2],lerp(-50,SX(2),e),206-bob(0),PS)+person(CROWD[4],lerp(410,SX(4),e),206-bob(1),PS);
     vb([136,100,88,66],[20,28,320,232],p,180)}};
@@ -770,7 +770,7 @@ async function toilet(){
   const fs=[...FACES.keys()].sort(()=>Math.random()-.5);
   CROWD={2:{...rndPerson(),face:fs[0]},4:{...rndPerson(),face:fs[1]}};
   await intro();
-  show('vToilet');wcDraw(NBS,ME_U);fitGame();SFX.pee(true);
+  show('vToilet');wcDraw(NBS,ME_U);fitGame();
   return urinal();
 }
 
